@@ -1,0 +1,36 @@
+erDiagram
+    processes ||--o{ analyses : "analyzed by"
+    processes ||--o{ scenarios : "basis for"
+    analyses o|--o{ scenarios : "optionally supplies"
+
+    processes {
+        uuid id PK
+        text name
+        jsonb source_data "Original As-Is"
+        jsonb graph
+        jsonb kpi
+        timestamptz created_at
+    }
+    analyses {
+        uuid id PK
+        uuid process_id FK
+        text status
+        jsonb result "Nullable"
+        text error_message "Nullable"
+        timestamptz created_at
+        timestamptz completed_at "Nullable"
+    }
+    scenarios {
+        uuid id PK
+        uuid process_id FK
+        uuid analysis_id FK "Nullable, ON DELETE SET NULL"
+        text name
+        text type
+        jsonb graph
+        jsonb parameters "Overrides and comparison context"
+        jsonb assumptions "Metric and origin"
+        jsonb applied_recommendations
+        jsonb kpi
+        timestamptz created_at
+        timestamptz updated_at
+    }
