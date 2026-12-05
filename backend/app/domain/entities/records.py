@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 from uuid import UUID
 
 
@@ -30,3 +31,5 @@ class ScenarioSnapshot:
     parameters: dict
     applied_recommendations: list[dict]
     kpi: dict
+    updated_at: datetime
+    assumptions: list[dict] = field(default_factory=list)

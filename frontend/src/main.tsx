@@ -21,6 +21,7 @@ async function readJson(file: File) {
 
 function App() {
   const [process, setProcess] = useState<ProcessView>()
+  const [confirmingProposal, setConfirmingProposal] = useState(false)
   const [scenario, setScenario] = useState<ScenarioView>()
   const [analysis, setAnalysis] = useState<AnalysisView>()
   const [tab, setTab] = useState<Tab>('As-Is')
@@ -263,11 +264,12 @@ function App() {
           </div>}
         </>}
 
-        {scenario && <div hidden={tab !== 'Сравнение'}><Scenario key={scenario.id} process={process} saved={scenario}
+        {scenario && <div hidden={tab !== 'Сравнение'} inert={confirmingProposal}><Scenario key={scenario.id} process={process} saved={scenario}
           analysis={analysis?.id === scenario.analysis_id ? analysis : undefined} onSave={updated => setScenario(previous => previous?.id === updated.id ? updated : previous)} onDirty={setDirty}
           onOriginal={() => setTab('As-Is')}/></div>}
 
-        <Chat key={`${process.id}/${scenario?.id ?? ''}`} processId={process.id} scenarioId={scenario?.id}
+        <Chat key={`${process.id}/${scenario?.id ?? ''}`} processId={process.id} scenarioId={scenario?.id} dirty={dirty || !!busy} onConfirming={setConfirmingProposal}
+          onConfirm={updated => setScenario(previous => previous?.id === updated.id ? updated : previous)}
           analysisId={analysis?.status === 'COMPLETED' ? analysis.id : undefined}/>
       </>}
     </main>

@@ -56,3 +56,53 @@ test('REST: ошибка валидации сохраняет подробно�
   }), { status: 422 }))
   await assert.rejects(api('/test', 'POST', {}), /HTTP 422[\s\S]+Для шага задано несколько изменений\.[\s\S]+s2/)
 })
+
+test('SSE возвращает предложение только после done и при opt-in', async context => {
+  const proposal = { proposal_id: 'p', scenario_id: 's', step_id: 's2', before: 18, after: 12, assumption: 'Пилот' }
+  const candidate = `event: proposal\ndata: ${JSON.stringify(proposal)}\n\n`
+  let ending = 'event: done\ndata: {}\n\n'
+  context.mock.method(globalThis, 'fetch', async () => sse(candidate + ending))
+  const { signal } = new AbortController()
+  const run = (supports_proposals) => streamChat('/test', { ...body, supports_proposals }, signal, () => {})
+  assert.deepEqual(await run(true), proposal)
+  assert.equal(await run(false), undefined)
+  ending = 'event: error\ndata: {"message":"Ошибка после карточки"}\n\n'
+  await assert.rejects(run(true), /Ошибка после карточки/)
+  ending = ''
+  await assert.rejects(run(true), /прервался/)
+})
+
+test('SSE: повтор без opt-in только после отказа старого Backend', async context => {
+  const submitted = []
+  const unsupported = { path: ['body', 'supports_proposals'], message: 'Extra inputs are not permitted' }
+  const legacyError = details => Response.json({
+    error: { code: 'INVALID_REQUEST', message: 'Проверьте поля запроса.', details },
+  }, { status: 422 })
+  let respond = () => submitted.length === 1 ? legacyError([unsupported]) : sse(
+    'event: token\ndata: {"text":"18 мин"}\n\nevent: done\ndata: {}\n\n',
+  )
+  const request = { ...body, scenario_id: 's', history: [{ role: 'user', content: 'Уточнение' }], supports_proposals: true }
+  const { signal } = new AbortController()
+  context.mock.method(globalThis, 'fetch', async (_, options) => {
+    assert.equal(options.signal, signal)
+    assert.equal(options.headers.Accept, 'text/event-stream')
+    submitted.push(JSON.parse(options.body))
+    return respond()
+  })
+  const tokens = []
+  await streamChat('/test', request, signal, token => tokens.push(token))
+  const { supports_proposals, ...legacy } = request
+  assert.deepEqual(submitted, [request, legacy])
+  assert.deepEqual(tokens, ['18 мин'])
+
+  for (const [details, attempts] of [
+    [[unsupported], 2],
+    [[{ ...unsupported, message: 'Input should be a valid boolean' }], 1],
+    [[unsupported, { path: ['body', 'message'], message: 'Field required' }], 1],
+  ]) {
+    submitted.length = 0
+    respond = () => legacyError(details)
+    await assert.rejects(streamChat('/test', request, signal, () => {}), /HTTP 422/)
+    assert.equal(submitted.length, attempts)
+  }
+})

@@ -43,19 +43,23 @@ def current_scenario(storage: Storage, id: UUID, *, lock: bool = False) -> tuple
 def edited_scenario(scenario: ScenarioSnapshot, source: dict, changes: dict) -> dict:
     params = edit_parameters(scenario.parameters, changes)
     previous = scenario.applied_recommendations
+    changed_ids = set()
     if isinstance(params["step_overrides"], list) and (
         "step_overrides" in changes or changes.get("reset_overrides")
     ):
         before = {item["step_id"]: item for item in scenario.parameters["step_overrides"]}
         after = {item["step_id"]: item for item in params["step_overrides"] or []}
-        previous = retain_recommendations(previous, {k for k in before.keys() | after.keys()
-                                                      if before.get(k) != after.get(k)})
-    return materialize(source, params, previous)
+        changed_ids = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
+        previous = retain_recommendations(previous, changed_ids)
+    assumptions = [item for item in scenario.assumptions if item["step_id"] not in changed_ids]
+    return materialize(source, params, previous, previous_assumptions=assumptions)
 
 
 def get_scenario(storage: Storage, id: UUID) -> dict:
     scenario, source = current_scenario(storage, id)
-    return scenario_view(scenario, materialize(source, scenario.parameters, scenario.applied_recommendations))
+    view = materialize(source, scenario.parameters, scenario.applied_recommendations,
+                       previous_assumptions=scenario.assumptions)
+    return scenario_view(scenario, view)
 
 
 def update_scenario(storage: Storage, id: UUID, changes: dict) -> dict:
@@ -69,8 +73,10 @@ def patch_scenario(storage: Storage, id: UUID, operations: list[dict]) -> dict:
     changes = overrides_from_operations(operations)
     overrides = merge_overrides(scenario.parameters["step_overrides"], changes)
     params = scenario.parameters | {"step_overrides": overrides}
-    previous = retain_recommendations(scenario.applied_recommendations, {item["step_id"] for item in changes})
-    view = materialize(source, params, previous)
+    changed_ids = {item["step_id"] for item in changes}
+    previous = retain_recommendations(scenario.applied_recommendations, changed_ids)
+    assumptions = [item for item in scenario.assumptions if item["step_id"] not in changed_ids]
+    view = materialize(source, params, previous, previous_assumptions=assumptions)
     return scenario_view(storage.update_scenario(id, view), view)
 
 

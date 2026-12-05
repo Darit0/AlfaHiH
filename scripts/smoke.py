@@ -347,21 +347,25 @@ class Smoke:
         scenario = self.request("POST", process_path + "/scenarios", selection, 201)
         check(scenario["analysis_id"] == analysis["id"] and scenario["applied_recommendations"] == [accepted],
               "Selection did not persist the requested recommendation")
-        check(scenario["assumptions"] and all(item["origin"] == "ml" for item in scenario["assumptions"]),
-              "Selected analyzer assumptions lost their provenance")
+        operation = next(item for item in self.operations(analysis) if item["step_id"] in accepted["step_ids"])
+        changed_metrics = [
+            metric for metric in ("processing", "waiting")
+            if any(operation.get(f"{metric}_{field}") is not None for field in ("min", "factor"))
+        ]
+        if changed_metrics:
+            check(scenario["assumptions"] and all(item["origin"] == "ml" for item in scenario["assumptions"]),
+                  "Selected analyzer assumptions lost their provenance")
+        else:
+            metrics(scenario["kpi"], self.oracle["P001_as_is"])
+            check(not scenario["assumptions"], "A technology-only recommendation introduced time assumptions")
         rejected = self.request("POST", process_path + "/scenarios", {**selection, "recommendation_ids": []}, 201)
         check(not rejected["applied_recommendations"], "Explicit rejection applied recommendations")
         metrics(rejected["kpi"], self.oracle["P001_as_is"])
-        operation = next(item for item in self.operations(analysis) if item["step_id"] in accepted["step_ids"])
         adjusted = {key: value for key, value in operation.items() if value is not None}
-        metric = (
-            "processing"
-            if any(operation.get(field) is not None for field in ("processing_factor", "processing_min"))
-            else "waiting"
-        )
+        metric = next(iter(changed_metrics), "processing")
         adjusted.pop(f"{metric}_min", None)
         adjusted[f"{metric}_factor"] = 1
-        adjusted[f"{metric}_assumption"] = "Пользователь отменил численную гипотезу пилота."
+        adjusted[f"{metric}_assumption"] = "Пользователь зафиксировал исходное время для проверки пилота."
         patched = self.request("POST", f"/scenarios/{scenario['id']}/patches", {"operations": [adjusted]})
         check(any(item["origin"] == "user" and item["step_id"] == adjusted["step_id"]
                   for item in patched["assumptions"]), "Manual correction lost user provenance")

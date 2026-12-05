@@ -1,0 +1,29 @@
+sequenceDiagram
+    actor U as Пользователь
+    participant UI as Браузер
+    participant B as Backend
+    participant L as OpenRouter
+    participant M as MCP SDK
+    participant D as PostgreSQL
+    U->>UI: Указывает шаг, минуты и допущение
+    UI->>B: POST chat/stream с supports_proposals
+    B->>D: Читает сохранённый сценарий и ревизию
+    B->>M: initialize и tools/list
+    B->>L: Запрос с доступными инструментами
+    L-->>B: Вызов preview_step_update
+    B->>M: tools/call
+    M->>B: Расчёт preview на снимке
+    B-->>M: Исходное время, новое время, KPI и допущение
+    M-->>B: Структурированный результат
+    B->>L: Результат MCP
+    L-->>B: Завершённый текст
+    B-->>UI: SSE token, proposal, done
+    alt Применить
+        U->>UI: Подтверждает карточку
+        UI->>B: POST confirm без тела
+        B->>D: Блокировка строки и проверка ревизии
+        D-->>B: Запись или конфликт
+        B-->>UI: ScenarioView или HTTP 409
+    else Отклонить
+        U->>UI: Закрывает карточку
+    end

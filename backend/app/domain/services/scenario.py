@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from uuid import uuid4
 
 from app.domain.services.calculator import compare
@@ -31,15 +32,20 @@ def edit_parameters(parameters: dict, changes: dict) -> dict:
     return updated
 
 
-def materialize(source: dict, params: dict, recommendations: list[dict]) -> dict:
+def materialize(source: dict, params: dict, recommendations: list[dict],
+                *, previous_assumptions: Iterable[dict] = ()) -> dict:
     official_parameters(source, params)
     graph, decisions = apply_overrides(source, params["step_overrides"])
     comparison = compare(source, graph["nodes"], params.get("comparison_context", {}))
     ml_steps = {step_id for item in recommendations for step_id in item["step_ids"]}
+    origins = {(item["step_id"], item["metric"], item["explanation"]): item["origin"] for item in previous_assumptions}
     assumptions = [
         {"step_id": override["step_id"], "metric": f"{metric}_min",
          "explanation": override[f"{metric}_assumption"],
-         "origin": "ml" if override["step_id"] in ml_steps else "user"}
+         "origin": origins.get(
+             (override["step_id"], f"{metric}_min", override[f"{metric}_assumption"]),
+             "ml" if override["step_id"] in ml_steps else "user",
+         )}
         for override in params["step_overrides"]
         for metric in ("processing", "waiting")
         if f"{metric}_assumption" in override

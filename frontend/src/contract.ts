@@ -36,7 +36,18 @@ export interface ChatMessage {
   content: string
 }
 
+export interface ChatProposal {
+  proposal_id: string
+  scenario_id: string
+  step_id: string
+  before: number
+  after: number
+  comparison: Comparison
+  assumption: string
+}
+
 export interface ChatStreamInput {
+  supports_proposals?: boolean
   scenario_id?: string | null
   analysis_id?: string | null
   message: string

@@ -25,3 +25,15 @@ uvicorn --app-dir backend app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Запускайте один worker для восстановления статусов фоновых задач при старте. По умолчанию используется анализ на правилах. Сменный Python-модуль задаётся через `ANALYSIS_PROVIDER=module:callable`, лимит ожидания через `ANALYSIS_TIMEOUT_SECONDS` (60 секунд).
+
+## Опциональные ML-провайдеры
+
+Без дополнительной настройки работают текущие провайдеры на правилах. Для нового анализа и MCP-чата укажите в локальном `.env`:
+
+```dotenv
+ANALYSIS_PROVIDER=app.infrastructure.analysis.recommendation_engine:analyze
+CHAT_PROVIDER=app.infrastructure.chat.process_assistant:chat
+OPENROUTER_ALLOWED_PROCESS_IDS=<внутренние UUID разрешённых учебных процессов через запятую>
+```
+
+Установите `OPENROUTER_API_KEY` локально. Отсутствие ключа или UUID в списке включает явный резерв на правилах без отправки данных во внешний сервис. Применение настройки — `docker compose up --build -d --wait`. Для карточек чата используйте один worker. [Контракт и примеры](../docs/ml/INTEGRATION.md).

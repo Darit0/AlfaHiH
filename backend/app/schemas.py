@@ -10,10 +10,13 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    PrivateAttr,
     StringConstraints,
     model_validator,
 )
 from pydantic.json_schema import SkipJsonSchema
+
+from app.domain.entities.records import ScenarioSnapshot
 
 
 def nonblank(value: str) -> str:
@@ -177,6 +180,8 @@ class ChatMessage(ContractModel):
 
 
 class ChatScenario(ContractModel):
+    _saved: ScenarioSnapshot | None = PrivateAttr(default=None)
+
     id: UUID
     name: str
     steps: list[dict[str, Any]]
@@ -199,3 +204,13 @@ class ChatRequest(ContractModel):
     analysis: AnalysisResult | None
     message: ChatText
     history: list[ChatMessage] = Field(max_length=20)
+    supports_proposals: bool = False
+
+
+class ChatStepUpdate(ContractModel):
+    """A candidate for one direct active-time change, without identifiers or KPIs chosen by the provider."""
+
+    model_config = ConfigDict(frozen=True)
+    step_id: Identifier
+    processing_min: NonnegativeNumber
+    processing_assumption: ChatText

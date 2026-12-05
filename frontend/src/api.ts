@@ -1,6 +1,28 @@
-import type { ChatStreamInput, ErrorResponse } from './contract'
+import type { ChatProposal, ChatStreamInput, ErrorResponse } from './contract'
 
 const base = (import.meta.env?.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '')
+
+class ApiResponseError extends Error {
+  readonly status: number
+  readonly payload?: ErrorResponse
+
+  constructor(message: string, status: number, payload?: ErrorResponse) {
+    super(message)
+    this.status = status
+    this.payload = payload
+  }
+}
+
+function isUnsupportedProposals(error: unknown) {
+  if (!(error instanceof ApiResponseError) || error.status !== 422) return false
+  const validation = error.payload?.error
+  const details = validation?.details
+  if (validation?.code !== 'INVALID_REQUEST' || !Array.isArray(details) || details.length !== 1) return false
+  const detail = details[0]
+  return detail?.message === 'Extra inputs are not permitted'
+    && Array.isArray(detail.path) && detail.path.length === 2
+    && detail.path[0] === 'body' && detail.path[1] === 'supports_proposals'
+}
 
 async function request(path: string, method: string, body?: unknown, signal?: AbortSignal, accept = 'application/json') {
   let response: Response
@@ -19,7 +41,10 @@ async function request(path: string, method: string, body?: unknown, signal?: Ab
     const detail = payload?.error?.details?.map(item => Object.values(item).map(String).join(' · ')).join('\n')
     const category = {404:'Запись не найдена', 409:'Конфликт', 422:'Ошибка данных'}[response.status as 404 | 409 | 422]
       ?? (response.status >= 500 ? 'Ошибка сервера' : 'Запрос отклонён')
-    throw new Error([`${category} (HTTP ${response.status})`, payload?.error?.message, detail].filter(Boolean).join('\n'))
+    throw new ApiResponseError(
+      [`${category} (HTTP ${response.status})`, payload?.error?.message, detail].filter(Boolean).join('\n'),
+      response.status, payload,
+    )
   }
   return response
 }
@@ -33,11 +58,22 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, signa
 }
 
 export async function streamChat(path: string, body: ChatStreamInput, signal: AbortSignal, onToken: (text: string) => void) {
-  const response = await request(path, 'POST', body, signal, 'text/event-stream')
+  const { supports_proposals, ...legacyBody } = body
+  let acceptProposal = supports_proposals === true
+  let response: Response
+  try {
+    response = await request(path, 'POST', body, signal, 'text/event-stream')
+  } catch (error) {
+    if (!acceptProposal || !isUnsupportedProposals(error)) throw error
+    signal.throwIfAborted()
+    acceptProposal = false
+    response = await request(path, 'POST', legacyBody, signal, 'text/event-stream')
+  }
   if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
     throw new Error('API не открыл поток чата.')
   }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let proposal: ChatProposal | undefined
   let buffer = ''
   let event = ''
   let data: string[] = []
@@ -55,7 +91,8 @@ export async function streamChat(path: string, body: ChatStreamInput, signal: Ab
         if (data.length) {
           const payload = JSON.parse(data.join('\n'))
           if (event === 'token' && typeof payload.text === 'string') onToken(payload.text)
-          if (event === 'done') return
+          if (event === 'proposal' && acceptProposal) proposal = payload
+          if (event === 'done') return proposal
           if (event === 'error') throw new Error(payload.message || 'Ошибка потока чата.')
         }
         event = ''

@@ -1,0 +1,8 @@
+flowchart LR
+    UI["Браузер · чат и сохранённый To-Be"] <-->|"HTTP / SSE"| H["Backend · область процесса и чата"]
+    H --> C["OpenRouter · Nemotron 3.5 Super VL (free)"]
+    H --> R["Режим правил при недоступности"]
+    H <-->|"MCP SDK · транспорт в памяти"| M["MCP: шаг, KPI, рекомендации, preview"]
+    M --> B["Backend · снимок, политики, расчёт"]
+    B <--> DB[("PostgreSQL")]
+    UI -->|"Явное подтверждение"| B

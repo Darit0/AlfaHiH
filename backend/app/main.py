@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 
+from app.application.chat_proposals import ChatProposalStore
 from app.controllers.api import router
 from app.controllers.chat import router as chat_router
 from app.controllers.errors import ErrorResponse, register_error_handlers
@@ -19,6 +20,7 @@ from app.infrastructure.chat.provider import load_chat_provider
 async def lifespan(app: FastAPI):
     provider = load_provider()
     app.state.chat_provider = load_chat_provider()
+    app.state.chat_proposals = ChatProposalStore()
     timeout = float(os.getenv("ANALYSIS_TIMEOUT_SECONDS", "60"))
     if not 0 < timeout <= 3600:
         raise ValueError("ANALYSIS_TIMEOUT_SECONDS must be between 0 and 3600.")

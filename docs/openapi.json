@@ -1028,7 +1028,7 @@
     "/api/v1/processes/{id}/chat/stream": {
       "post": {
         "summary": "Чат по процессу и сохранённому To-Be",
-        "description": "Контекст загружается по UUID процесса. Используется явный завершённый анализ, затем завершённый анализ сценария, затем последний завершённый анализ процесса. История передаётся клиентом. Таймаут ответа 30 секунд. Ошибки до потока возвращаются как JSON, после начала — событием error. Отключение клиента прерывает выполнение без завершающего события.",
+        "description": "Контекст загружается по UUID процесса. Используется явный завершённый анализ, затем завершённый анализ сценария, затем последний завершённый анализ процесса. История передаётся клиентом. Таймаут ответа 30 секунд. Ошибки до потока возвращаются как JSON, после начала — событием error. Отключение клиента прерывает выполнение без завершающего события. С supports_proposals=true перед done может прийти одна карточка proposal.",
         "operationId": "stream_chat_api_v1_processes__id__chat_stream_post",
         "parameters": [
           {
@@ -1054,7 +1054,7 @@
         },
         "responses": {
           "200": {
-            "description": "Поток UTF-8. События token с text и одно финальное done или error.",
+            "description": "Поток UTF-8. События token, опциональное proposal и финальное done либо error.",
             "content": {
               "text/event-stream": {
                 "schema": {
@@ -1067,6 +1067,132 @@
                   "provider_error": {
                     "value": "event: error\ndata: {\"code\":\"CHAT_PROVIDER_FAILED\",\"message\":\"Не удалось получить ответ чата.\"}\n\n"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "x-sse-events": {
+          "token": {
+            "type": "object",
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          "proposal": {
+            "$ref": "#/components/schemas/ChatProposalCard"
+          },
+          "done": {
+            "type": "object",
+            "additionalProperties": false
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scenarios/{id}/chat-proposals/{proposal_id}/confirm": {
+      "post": {
+        "summary": "Подтвердить одну правку из чата",
+        "description": "Запрос без тела. Применяется только выданное сервером предложение. 404 CHAT_PROPOSAL_NOT_FOUND для чужой, неизвестной или истёкшей карточки. 409 CHAT_PROPOSAL_STALE для устаревшей ревизии, 409 CHAT_PROPOSAL_USED для повтора. Непустое тело отклоняется с 422 CHAT_CONFIRM_BODY.",
+        "operationId": "confirm_chat_proposal_api_v1_scenarios__id__chat_proposals__proposal_id__confirm_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioView"
                 }
               }
             }
@@ -1387,6 +1513,11 @@
             "type": "array",
             "maxItems": 20,
             "title": "History"
+          },
+          "supports_proposals": {
+            "type": "boolean",
+            "title": "Supports Proposals",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -2538,6 +2669,51 @@
           "analysis_id"
         ],
         "title": "AnalysisScenario",
+        "type": "object"
+      },
+      "ChatProposalCard": {
+        "additionalProperties": false,
+        "properties": {
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "scenario_id": {
+            "format": "uuid",
+            "title": "Scenario Id",
+            "type": "string"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "number"
+          },
+          "after": {
+            "title": "After",
+            "type": "number"
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/Comparison"
+          },
+          "assumption": {
+            "title": "Assumption",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "scenario_id",
+          "step_id",
+          "before",
+          "after",
+          "comparison",
+          "assumption"
+        ],
+        "title": "ChatProposalCard",
         "type": "object"
       }
     }

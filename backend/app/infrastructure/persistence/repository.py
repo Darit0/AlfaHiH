@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from sqlalchemy import select, update
@@ -32,7 +32,7 @@ class Repository:
     @staticmethod
     def _scenario(row: Scenario) -> ScenarioSnapshot:
         return ScenarioSnapshot(row.id, row.process_id, row.analysis_id, row.name, row.type,
-                                row.parameters, row.applied_recommendations, row.kpi)
+                                row.parameters, row.applied_recommendations, row.kpi, row.updated_at, row.assumptions)
 
     def get_process(self, id: UUID) -> ProcessSnapshot:
         return self._process(self._required(Process, id))
@@ -101,6 +101,8 @@ class Repository:
     def _save_scenario(self, row: Scenario, view: dict) -> ScenarioSnapshot:
         for field in ("graph", "parameters", "assumptions", "applied_recommendations", "kpi"):
             setattr(row, field, view[field])
+        if row.updated_at is not None and self.session.is_modified(row):
+            row.updated_at = max(datetime.now(timezone.utc), row.updated_at + timedelta(microseconds=1))
         self.session.add(row)
         self.session.commit()
         return self._scenario(row)

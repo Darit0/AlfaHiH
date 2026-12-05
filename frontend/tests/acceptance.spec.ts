@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { env as processEnv } from 'node:process'
 import process from '../../datasets/processes/P001.json' with { type: 'json' }
 import second from '../../datasets/processes/P002.json' with { type: 'json' }
 import third from '../../datasets/processes/P003.json' with { type: 'json' }
@@ -246,13 +247,18 @@ test('P16: сброс предварительный и явный, исходн
 
 test('SSE: вопрос, уточнение, ошибка HTTP, отмена и смена процесса', async ({ page }, info) => {
   await start(page)
+  const legacy = processEnv.CHAT_LEGACY_API === '1'
   const scenario = await importScenario(page)
   await page.getByRole('button', { name: 'Чат', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Свернуть' })).toBeFocused()
   async function ask(question: string) {
     await page.getByLabel('Вопрос').fill(question)
-    const pending = page.waitForResponse(item => item.url().endsWith('/chat/stream'))
+    const pending = page.waitForResponse(item => item.url().endsWith('/chat/stream')
+      && (!legacy || !Object.hasOwn(item.request().postDataJSON(), 'supports_proposals')))
+    const rejectedOptIn = legacy ? page.waitForResponse(item => item.url().endsWith('/chat/stream')
+      && item.request().postDataJSON().supports_proposals === true) : undefined
     await page.getByRole('button', { name: 'Отправить' }).click()
+    if (rejectedOptIn) expect((await rejectedOptIn).status()).toBe(422)
     const response = await pending
     expect(response.status()).toBe(200)
     expect(response.headers()['content-type']).toContain('text/event-stream')
@@ -314,4 +320,68 @@ test('границы графа: один и тридцать шагов в уз
     await expect(page.getByText('Доля ошибок: неизвестна')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   }
+})
+
+test('SSE proposal: отклонение, черновик, подтверждение и обновление To-Be', async ({ page }, info) => {
+  test.skip(processEnv.CHAT_PROPOSAL_PROBE !== '1', 'Требуется Backend с тестовым провайдером chat_proposal_probe.')
+  await start(page)
+  const scenario = await importScenario(page)
+  await page.getByRole('button', { name: 'Чат', exact: true }).click()
+  const card = page.getByRole('region', { name: 'Предложение чата' })
+
+  async function ask(minutes = 12) {
+    await page.getByLabel('Вопрос').fill(JSON.stringify({
+      step_id: 's2', processing_min: minutes, processing_assumption: 'Пилот ручной сверки.',
+    }))
+    const pending = page.waitForResponse(item => item.url().endsWith('/chat/stream'))
+    await page.getByRole('button', { name: 'Отправить' }).click()
+    const stream = await pending
+    expect(stream.status()).toBe(200)
+    expect(stream.request().postDataJSON().supports_proposals).toBe(true)
+    expect(stream.headers()['content-type']).toContain('text/event-stream')
+    await expect(card).toBeVisible()
+    await expect(card).toContainText('Пилот ручной сверки.')
+  }
+
+  await ask()
+  await page.getByRole('button', { name: 'Отклонить' }).click()
+  await expect(card).toHaveCount(0)
+  expect(await readScenario(page, scenario.id)).toEqual(scenario)
+
+  await ask()
+  await page.getByRole('button', { name: 'Свернуть' }).click()
+  await page.getByRole('button', { name: 'Общий контекст' }).click()
+  await preview(page, () => page.getByLabel('Объём, заявок/мес.').fill('2000'))
+  await page.getByRole('button', { name: 'Чат', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Применить' })).toBeDisabled()
+  await expect(page.getByLabel('Объём, заявок/мес.')).toHaveValue('2000')
+  await page.getByRole('button', { name: 'Свернуть' }).click()
+  await page.getByRole('button', { name: 'Отменить правки' }).click()
+  await page.getByRole('button', { name: 'Чат', exact: true }).click()
+  const cardText = await card.innerText()
+  await evidence(page, info, 'chat-proposal-probe')
+
+  const pending = page.waitForResponse(item => item.url().includes('/chat-proposals/') && item.url().endsWith('/confirm'))
+  await page.getByRole('button', { name: 'Применить' }).click()
+  const response = await pending
+  expect(response.status()).toBe(200)
+  expect(response.request().postData()).toBeNull()
+  const updated = await response.json()
+  expect(cardText).toContain(String(updated.comparison.to_be.cycle_minutes).replace('.', ','))
+  expect(updated.graph.nodes[1].processing_min).toBe(12)
+  await expect(page.getByText('Предложение применено.')).toBeVisible()
+  expect(await readScenario(page, scenario.id)).toEqual(updated)
+  await page.getByRole('button', { name: 'Свернуть' }).click()
+  await row(page, 's2').click()
+  await expect(row(page, 's2')).toContainText('12 +')
+
+  await page.getByRole('button', { name: 'Чат', exact: true }).click()
+  await ask(13)
+  const changed = await page.request.patch(`/api/v1/scenarios/${scenario.id}`, {
+    data: { comparison_context: { monthly_volume: 999 } },
+  })
+  expect(changed.status()).toBe(200)
+  await page.getByRole('button', { name: 'Применить' }).click()
+  await expect(page.getByText(/Конфликт \(HTTP 409\)/)).toBeVisible()
+  expect(await readScenario(page, scenario.id)).toEqual(await changed.json())
 })
