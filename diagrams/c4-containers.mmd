@@ -1,0 +1,13 @@
+flowchart LR
+    accTitle: C4 L2 · Контейнеры AI Process Architect
+    U(["Бизнес-аналитик"])
+    O["OpenRouter<br/>Nemotron 3.5 Super VL"]
+    subgraph S["AI Process Architect"]
+      F["Frontend · React + TypeScript<br/>Выполняется в браузере · Vite при локальном запуске"]
+      B["Backend · FastAPI + Uvicorn<br/>REST/SSE, валидация, KPI и подтверждение<br/>Python-провайдеры ML и MCP SDK в процессе Backend"]
+      D[("PostgreSQL 17<br/>Процессы, анализы и сценарии")]
+      F <-->|"HTTP JSON · SSE для чата"| B
+      B <-->|"SQLAlchemy / psycopg"| D
+    end
+    U -->|"Импорт, анализ и работа с To-Be"| F
+    B <-->|"HTTPS · опциональный LLM-режим"| O

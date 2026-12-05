@@ -1,0 +1,33 @@
+sequenceDiagram
+    accTitle: C4 L4 · Код чата, MCP и подтверждения
+    participant UI as Chat.tsx / api.ts
+    participant C as controllers/chat.py
+    participant A as ml/chat/process_assistant.py
+    participant O as ml/chat/openrouter.py
+    participant M as infrastructure/chat/mcp_tools.py
+    participant T as application/chat_tools.py
+    participant P as ChatProposalStore
+    participant DB as Repository / PostgreSQL
+    UI->>C: POST chat/stream · supports_proposals
+    C->>DB: prepare_chat · читает To-Be с updated_at
+    C->>A: chat(ChatRequest)
+    A->>M: open_process_tools · list_tools по MCP SDK
+    A->>O: answer_openrouter · HTTPS с доступными инструментами
+    O->>A: call_tool для инструкции модели
+    A->>M: call_tool · preview_step_update
+    M->>T: preview_step_update · валидация и KPI
+    T-->>M: предпросмотр на снимке
+    M-->>A: структурированный результат MCP
+    A-->>O: результат инструмента
+    O-->>A: завершённый ответ
+    A-->>C: текст и ChatStepUpdate
+    C-->>UI: SSE token
+    C->>P: issue · проверка, пересчёт и UUID карточки
+    P->>T: build_step_preview
+    C-->>UI: SSE proposal → done
+    UI->>C: POST confirm без тела
+    C->>P: confirm
+    P->>DB: get_scenario(lock=True) · проверка ревизии
+    P->>T: build_step_preview · сверка с карточкой
+    P->>DB: update_scenario · запись To-Be и KPI
+    C-->>UI: ScenarioView · клиент обновляет KPI

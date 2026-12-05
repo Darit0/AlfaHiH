@@ -1,9 +1,13 @@
 flowchart LR
-    A["Линейный JSON As-Is"] --> B["Backend · валидация и неизменяемый снимок"]
-    B --> C["AnalysisRequest"]
-    C --> D["Диагностика работы, ожидания и ошибок"]
-    D --> E["Политика, справочник и ранжирование пилотов"]
-    D --> F["AnalysisResult: проблемы и основания"]
-    E --> F
-    F --> G["Backend · проверка Graph Patch и расчёт KPI"]
-    G --> H["Polling · рекомендации и To-Be"]
+    accTitle: Анализ · диагностика и рекомендации
+    A["Линейный JSON As-Is"] --> B["Backend · валидация и снимок"]
+    B -->|"AnalysisRequest"| D
+    subgraph ML["ml/analysis/recommendation_engine.py"]
+      D["diagnose<br/>Работа, ожидание, ошибки"]
+      E["recommend<br/>Политика, справочник, ранжирование"]
+      F["AnalysisResult<br/>Сигналы, основания и гипотезы"]
+      D --> E --> F
+      D -->|"Сигналы без численных правок"| F
+    end
+    F --> G["Backend · Graph Patch и расчёт KPI"]
+    G --> H["Polling · результат и предлагаемый To-Be"]

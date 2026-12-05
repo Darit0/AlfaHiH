@@ -1,0 +1,26 @@
+sequenceDiagram
+    accTitle: C4 L4 · Код потока рекомендаций
+    participant A as controllers/api.py
+    participant R as runner.py · AnalysisRunner
+    participant V as application/analyses.py
+    participant M as ml/analysis/recommendation_engine.py
+    participant S as domain/services/scenario.py
+    participant D as persistence/repository.py
+    A->>D: start_analysis · сохраняет PENDING
+    A->>R: запускает run(id, goals)
+    R->>D: claim_analysis · PROCESSING и снимок As-Is
+    R->>V: prepare_request(process, goals)
+    V-->>R: app.schemas.AnalysisRequest
+    alt Recommendation Engine
+        R->>M: analyze(request)
+        M->>M: diagnose · пороги и доли
+        M->>M: recommend · политика, пилот и ранг
+        M-->>R: AnalysisResult · проблемы, рекомендации, критерии
+    else Анализ по умолчанию
+        Note over R: app.ml:analyze делегирует ml/analysis/rules.py
+    end
+    R->>V: prepare_result · проверка ссылок и результата
+    V->>S: proposal / materialize · проверка сценария и KPI
+    S-->>V: To-Be и сравнение
+    R->>D: finish_analysis · COMPLETED или FAILED
+    A->>D: GET /analyses/id · polling результата

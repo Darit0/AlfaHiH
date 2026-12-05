@@ -1,80 +1,14 @@
-import json
-import os
 import unittest
 from copy import deepcopy
 from dataclasses import replace
-from datetime import datetime, timezone
-from pathlib import Path
-from unittest.mock import patch
 from uuid import uuid4
 
-from app.application.chat import prepare_chat
 from app.application.scenarios import preview_scenario
-from app.domain.entities.records import AnalysisRecord, ProcessSnapshot, ScenarioSnapshot
-from app.domain.services.calculator import calculate, parameters
-from app.domain.services.graph_validator import validate_process
-from app.domain.services.scenario import materialize
-from app.infrastructure.analysis.rules import analyze
 from app.infrastructure.chat.mcp_tools import open_process_tools
-from app.infrastructure.chat.process_assistant import chat
-from app.schemas import AnalysisRequest, ChatMessage, ChatStepUpdate
+from backend.tests.mcp_fixtures import ProcessMCPFixture
 
 
-DATASETS = Path(__file__).resolve().parents[2] / "datasets"
-
-
-class SavedRecords:
-    def __init__(self) -> None:
-        source = json.loads((DATASETS / "processes/P001.json").read_text())
-        scenario = json.loads((DATASETS / "scenario_P001_to_be.json").read_text())
-        graph = validate_process(source)
-        kpi = calculate(source["steps"], parameters(source))
-        self.process = ProcessSnapshot(uuid4(), source["name"], source, graph, kpi)
-        analysis = analyze(AnalysisRequest(source_data=source, graph=graph, kpi=kpi, constraints={}))
-        self.analysis = AnalysisRecord(
-            uuid4(), self.process.id, "COMPLETED", {"analysis": analysis.model_dump(mode="json", exclude_none=True)},
-            None,
-        )
-        self.scenario = ScenarioSnapshot(
-            uuid4(), self.process.id, self.analysis.id, scenario["name"], "PARAMETRIC",
-            scenario, [], materialize(source, scenario, [])["kpi"], datetime.now(timezone.utc),
-        )
-
-    def get_process(self, process_id):
-        if process_id != self.process.id:
-            raise AssertionError("Unexpected process scope")
-        return self.process
-
-    def get_analysis(self, analysis_id):
-        if analysis_id != self.analysis.id:
-            raise AssertionError("Unexpected analysis scope")
-        return self.analysis
-
-    def latest_completed_analysis(self, process_id):
-        if process_id != self.process.id:
-            raise AssertionError("Unexpected process scope")
-        return self.analysis
-
-    def get_scenario(self, scenario_id, *, lock=False):
-        if scenario_id != self.scenario.id or lock:
-            raise AssertionError("Unexpected scenario scope or attempted write lock")
-        return self.scenario
-
-
-class ProcessMCPTests(unittest.IsolatedAsyncioTestCase):
-    def setUp(self) -> None:
-        self.records = SavedRecords()
-        self.args = {
-            "step_id": "s2", "processing_min": 15,
-            "processing_assumption": "Гипотеза для пилота. Специалист сверяет документы и замеряет длительность.",
-        }
-
-    def context(self, include_scenario=True):
-        return prepare_chat(
-            self.records, self.records.process.id, self.records.scenario.id if include_scenario else None,
-            None, "Данные шага s2", [],
-        )
-
+class ProcessMCPTests(ProcessMCPFixture, unittest.IsolatedAsyncioTestCase):
     async def expect_error(self, session, name, args, code) -> None:
         result = await session.call_tool(name, args)
         self.assertTrue(result.isError)
@@ -144,81 +78,6 @@ class ProcessMCPTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.structuredContent["to_be"]["processing_min"], 9)
         self.assertEqual(self.records.process, original_process)
         self.assertEqual(self.records.scenario, original_scenario)
-
-    async def test_assistant_returns_completed_reply_and_candidate_from_real_mcp_preview(self) -> None:
-        context = self.context().model_copy(update={
-            "supports_proposals": True,
-            "message": f"Обоснование: {self.args['processing_assumption']}",
-            "history": [ChatMessage(role="user", content="Поставь s2 15 минут активной работы.")],
-        })
-        transport_calls = []
-
-        async def mock_request(_api_key, payload, _client):
-            messages = payload["messages"]
-            transport_calls.append(messages[-1]["role"])
-            if messages[-1]["role"] == "user":
-                self.assertEqual(messages[-1]["content"],
-                                 f"Поставь s2 15 минут активной работы.\nГипотеза: {self.args['processing_assumption']}")
-                tools = {item["function"]["name"] for item in payload["tools"]}
-                self.assertIn("preview_step_update", tools)
-                return {"choices": [{"finish_reason": "tool_calls", "message": {
-                    "role": "assistant", "tool_calls": [
-                        {"id": "test-preview", "type": "function", "function": {
-                            "name": "preview_step_update",
-                            "arguments": json.dumps(self.args | {"processing_assumption": "Generated by the model"}),
-                        }},
-                    ],
-                }}]}
-            result = json.loads(messages[-1]["content"])
-            self.assertEqual(result["comparison"]["to_be"]["cycle_minutes"], 255)
-            self.assertNotIn("scenario_id", result)
-            return {"choices": [{"finish_reason": "stop", "message": {
-                "role": "assistant", "content": "Предпросмотр готов.",
-            }}]}
-
-        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key",
-                                     "OPENROUTER_ALLOWED_PROCESS_IDS": str(context.process_id)}):
-            with patch("app.infrastructure.chat.openrouter._request", side_effect=mock_request):
-                result = [fragment async for fragment in chat(context)]
-
-        self.assertEqual(transport_calls, ["user", "tool"])
-        self.assertIn("подтвердите правку", result[0])
-        self.assertEqual(result[1:], [ChatStepUpdate.model_validate(self.args)])
-
-    async def test_assistant_asks_for_missing_justification_without_calling_model(self) -> None:
-        context = self.context().model_copy(update={
-            "supports_proposals": True,
-            "message": "Поставь s2 12 минут активной работы.",
-        })
-        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key",
-                                     "OPENROUTER_ALLOWED_PROCESS_IDS": str(context.process_id)}):
-            with patch("app.infrastructure.chat.openrouter._request") as request:
-                result = [fragment async for fragment in chat(context)]
-
-        request.assert_not_called()
-        self.assertEqual(len(result), 1)
-        self.assertIn("своё обоснование", result[0])
-
-    async def test_assistant_keeps_questions_about_changes_in_read_mode(self) -> None:
-        context = self.context().model_copy(update={
-            "supports_proposals": True,
-            "message": "Что изменилось на s2 после пилота?",
-        })
-
-        async def mock_request(_api_key, payload, _client):
-            names = {item["function"]["name"] for item in payload["tools"]}
-            self.assertIn("get_step", names)
-            self.assertNotIn("preview_step_update", names)
-            return {"choices": [{"finish_reason": "stop", "message": {
-                "role": "assistant", "content": "Могу прочитать сохранённый результат.",
-            }}]}
-
-        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key",
-                                     "OPENROUTER_ALLOWED_PROCESS_IDS": str(context.process_id)}):
-            with patch("app.infrastructure.chat.openrouter._request", side_effect=mock_request):
-                result = [fragment async for fragment in chat(context)]
-
-        self.assertEqual(result, ["Могу прочитать сохранённый результат."])
 
     async def test_rejects_bad_preview_and_foreign_host_scope(self) -> None:
         saved = self.records.scenario

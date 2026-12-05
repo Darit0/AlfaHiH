@@ -1,0 +1,8 @@
+NAME                          IMAGE                       COMMAND                  SERVICE   CREATED         STATUS                   PORTS
+alfahih-architect-backend-1   alfahih-architect-backend   "sh -c 'alembic upgr…"   backend   6 seconds ago   Up 5 seconds (healthy)   127.0.0.1:18163->8000/tcp
+alfahih-architect-db-1        postgres:17-alpine          "docker-entrypoint.s…"   db        9 minutes ago   Up 9 minutes (healthy)   5432/tcp
+0001_p0 (head)
+No new upgrade operations detected.
+No broken requirements found.
+17.12
+OpenAPI: identical, 13 paths

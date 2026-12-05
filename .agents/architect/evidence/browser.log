@@ -1,0 +1,9 @@
+PASS Chromium import HTTP 201 and no-key rules fallback via token/done without a proposal.
+PASS Chromium analysis completed for the imported synthetic process.
+PASS simulated external transport → MCP read/preview → SSE card → reject without write → confirm → UI/GET 15/24/39; As-Is unchanged; missing reason refused.
+backend-1  | Architecture probe: MCP result get_step keys ['as_is', 'assumptions', 'decision', 'to_be']
+backend-1  | Architecture probe: MCP result preview_step_update keys ['after', 'assumption', 'before', 'comparison', 'step_id']
+backend-1  | Architecture probe: MCP result preview_step_update keys ['after', 'assumption', 'before', 'comparison', 'step_id']
+backend-1  | INFO:     172.22.0.1:36564 - "POST /api/v1/scenarios/694d82d8-0582-4f6c-aca2-f8da9ac27d63/chat-proposals/d9711de2-477a-4bcb-83c0-a49a73b02d24/confirm HTTP/1.1" 200 OK
+[Live repeat]
+data: {\"text\": \"Режим правил. Достигнут лимит OpenRouter.\\nДля правки используйте ручной редактор To-Be.\\n\\nИсходный учебный замер\"}

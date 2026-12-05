@@ -1,0 +1,54 @@
+c4-backend-components.svg {
+  width: 1130.746826171875,
+  height: 1907.148681640625,
+  title: 'C4 L3 · Компоненты Backend',
+  nodes: 25
+}
+c4-code-chat.svg {
+  width: 2834,
+  height: 1469,
+  title: 'C4 L4 · Код чата, MCP и подтверждения',
+  nodes: 39
+}
+c4-code-recommendations.svg {
+  width: 1867,
+  height: 1196,
+  title: 'C4 L4 · Код потока рекомендаций',
+  nodes: 30
+}
+c4-containers.svg {
+  width: 1876.2738037109375,
+  height: 364,
+  title: 'C4 L2 · Контейнеры AI Process Architect',
+  nodes: 10
+}
+c4-context.svg {
+  width: 1094.10791015625,
+  height: 166,
+  title: 'C4 L1 · Контекст AI Process Architect',
+  nodes: 7
+}
+erd.svg {
+  width: 866.36328125,
+  height: 1331,
+  title: 'PostgreSQL · модель данных прикладных таблиц',
+  nodes: 106
+}
+ml-assistant-context.svg {
+  width: 1942.125,
+  height: 449.79998779296875,
+  title: 'Чат · провайдеры и границы доступа',
+  nodes: 16
+}
+ml-chat-proposal.svg {
+  width: 2067,
+  height: 1387,
+  title: 'Чат · жизненный цикл предложения To-Be',
+  nodes: 36
+}
+ml-recommendations.svg {
+  width: 1631.5,
+  height: 289,
+  title: 'Анализ · диагностика и рекомендации',
+  nodes: 10
+}

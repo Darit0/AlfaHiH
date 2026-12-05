@@ -1,0 +1,33 @@
+test_disconnect_cancels_the_pending_model_call (test_openrouter.OpenRouterTests.test_disconnect_cancels_the_pending_model_call) ... ok
+test_incomplete_response_never_mixes_text_with_fallback (test_openrouter.OpenRouterTests.test_incomplete_response_never_mixes_text_with_fallback) ... ok
+test_lost_tool_and_total_deadline_show_rule_mode (test_openrouter.OpenRouterTests.test_lost_tool_and_total_deadline_show_rule_mode) ... ok
+test_missing_key_and_missing_process_authorization_are_local (test_openrouter.OpenRouterTests.test_missing_key_and_missing_process_authorization_are_local) ... ok
+test_model_and_total_tool_budgets_span_rounds (test_openrouter.OpenRouterTests.test_model_and_total_tool_budgets_span_rounds) ... ok
+test_real_model_name_and_tool_transcript (test_openrouter.OpenRouterTests.test_real_model_name_and_tool_transcript) ... ok
+test_rejects_repeated_call_ids_and_over_budget (test_openrouter.OpenRouterTests.test_rejects_repeated_call_ids_and_over_budget) ... ok
+test_unknown_tool_and_duplicate_preview_cannot_reach_host (test_openrouter.OpenRouterTests.test_unknown_tool_and_duplicate_preview_cannot_reach_host) ... ok
+test_upstream_http_error_does_not_expose_response_body_or_credentials (test_openrouter.OpenRouterTests.test_upstream_http_error_does_not_expose_response_body_or_credentials) ... ok
+test_assistant_asks_for_missing_justification_without_calling_model (test_process_assistant.ProcessAssistantMCPTests.test_assistant_asks_for_missing_justification_without_calling_model) ... ok
+test_assistant_keeps_questions_about_changes_in_read_mode (test_process_assistant.ProcessAssistantMCPTests.test_assistant_keeps_questions_about_changes_in_read_mode) ... ok
+test_assistant_returns_completed_reply_and_candidate_from_real_mcp_preview (test_process_assistant.ProcessAssistantMCPTests.test_assistant_returns_completed_reply_and_candidate_from_real_mcp_preview) ... ok
+test_diagnoses_unknown_wait_and_errors_without_numeric_shortcuts (test_recommendation_engine.RecommendationEngineAcceptance.test_diagnoses_unknown_wait_and_errors_without_numeric_shortcuts) ... ok
+test_disabled_update_operation_retains_diagnostic_signals (test_recommendation_engine.RecommendationEngineAcceptance.test_disabled_update_operation_retains_diagnostic_signals) ... ok
+test_imported_labels_do_not_change_mandatory_human_control (test_recommendation_engine.RecommendationEngineAcceptance.test_imported_labels_do_not_change_mandatory_human_control) ... ok
+test_low_times_do_not_prompt_changes_even_with_high_relative_share (test_recommendation_engine.RecommendationEngineAcceptance.test_low_times_do_not_prompt_changes_even_with_high_relative_share) ... ok
+test_name_and_monthly_scale_do_not_establish_automation_feasibility (test_recommendation_engine.RecommendationEngineAcceptance.test_name_and_monthly_scale_do_not_establish_automation_feasibility) ... ok
+test_orders_equal_applicability_by_active_contribution (test_recommendation_engine.RecommendationEngineAcceptance.test_orders_equal_applicability_by_active_contribution) ... ok
+test_public_regression_materializes_valid_recommendations (test_recommendation_engine.RecommendationEngineAcceptance.test_public_regression_materializes_valid_recommendations) ... ok
+test_review_is_concrete_and_manual_work_preserves_original_time (test_recommendation_engine.RecommendationEngineAcceptance.test_review_is_concrete_and_manual_work_preserves_original_time) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.227s
+
+OK
+test_discovers_and_calls_scoped_tools (test_mcp_tools.ProcessMCPTests.test_discovers_and_calls_scoped_tools) ... ok
+test_previews_one_metric_via_backend_without_writes (test_mcp_tools.ProcessMCPTests.test_previews_one_metric_via_backend_without_writes) ... ok
+test_rejects_bad_preview_and_foreign_host_scope (test_mcp_tools.ProcessMCPTests.test_rejects_bad_preview_and_foreign_host_scope) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.072s
+
+OK

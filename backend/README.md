@@ -31,9 +31,21 @@ uvicorn --app-dir backend app.main:app --host 127.0.0.1 --port 8000
 Без дополнительной настройки работают текущие провайдеры на правилах. Для нового анализа и MCP-чата укажите в локальном `.env`:
 
 ```dotenv
-ANALYSIS_PROVIDER=app.infrastructure.analysis.recommendation_engine:analyze
-CHAT_PROVIDER=app.infrastructure.chat.process_assistant:chat
+ANALYSIS_PROVIDER=ml.analysis.recommendation_engine:analyze
+CHAT_PROVIDER=ml.chat.process_assistant:chat
 OPENROUTER_ALLOWED_PROCESS_IDS=<внутренние UUID разрешённых учебных процессов через запятую>
 ```
 
-Установите `OPENROUTER_API_KEY` локально. Отсутствие ключа или UUID в списке включает явный резерв на правилах без отправки данных во внешний сервис. Применение настройки — `docker compose up --build -d --wait`. Для карточек чата используйте один worker. [Контракт и примеры](../docs/ml/INTEGRATION.md).
+Установите `OPENROUTER_API_KEY` локально. Отсутствие ключа или UUID в списке включает явный резерв на правилах без отправки данных во внешний сервис. Применение настройки — `docker compose up --build -d --wait`. Для карточек чата используйте один worker. [Контракт и примеры](../.agents/ml/INTEGRATION.md).
+
+Символическая ссылка `backend/ml` на корневой пакет `ml/` поддерживает старые способы запуска, включая `uvicorn --app-dir backend` и `PYTHONPATH=backend`. Docker копирует модули из корневого `ml/` в образ. Для существующих конфигураций по-прежнему действуют `app.ml:analyze`, `app.infrastructure.analysis.rules:analyze`, `app.infrastructure.analysis.recommendation_engine:analyze`, `app.infrastructure.chat.rules:chat` и `app.infrastructure.chat.process_assistant:chat`.
+
+Из корня репозитория после установки зависимостей Backend:
+
+```bash
+PYTHONPATH=backend python -m unittest discover -s backend/tests -v
+PYTHONPATH=backend python -m unittest discover -s ml/tests -v
+python3 scripts/recommendation_review_smoke.py http://127.0.0.1:8000
+```
+
+Независимый smoke рекомендаций запускайте с `ml.analysis.recommendation_engine:analyze` на отдельной учебной БД.

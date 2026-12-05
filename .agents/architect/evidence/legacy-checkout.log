@@ -1,0 +1,101 @@
+ Container alfahih-architect-legacy-backend-run-124638bcdb14 Creating 
+ Container alfahih-architect-legacy-backend-run-124638bcdb14 Created 
+No broken requirements found.
+No new upgrade operations detected.
+ml.analysis.rules
+ml.analysis.rules
+ml.analysis.recommendation_engine
+ml.analysis.recommendation_engine
+ml.chat.rules
+ml.chat.process_assistant
+ml.chat.process_assistant
+INFO:     Started server process [24]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:44458 - "POST /api/v1/processes/import HTTP/1.1" 201 Created
+INFO:     127.0.0.1:44466 - "GET /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8 HTTP/1.1" 200 OK
+P01 PASS | expected: P001.json imports with six ordered nodes and five valid links | actual: HTTP 201 then 200, 6 ordered nodes and 5 source edges
+INFO:     127.0.0.1:44472 - "GET /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/kpi HTTP/1.1" 200 OK
+P02 PASS | expected: P001 As-Is matches the official metric oracle | actual: active_minutes=68, waiting_minutes=245, cycle_minutes=313, monthly_labor_hours=1133.33, monthly_labor_cost_rub=1.36e+06
+INFO:     127.0.0.1:44486 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 201 Created
+INFO:     127.0.0.1:44494 - "GET /api/v1/scenarios/95737ce7-198b-4a66-9d08-3dc17724d66a/comparison HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44500 - "GET /api/v1/scenarios/95737ce7-198b-4a66-9d08-3dc17724d66a/kpi HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44504 - "GET /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8 HTTP/1.1" 200 OK
+P03 PASS | expected: official P001 To-Be and deltas match the oracle, graph topology and As-Is stay intact | actual: active_minutes=42, waiting_minutes=206, cycle_minutes=248, monthly_labor_hours=700, monthly_labor_cost_rub=840000; gross saving=520000.00 RUB
+INFO:     127.0.0.1:44518 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 201 Created
+INFO:     127.0.0.1:44528 - "PATCH /api/v1/scenarios/943f81a1-9056-436f-949b-6f789c86cf2a HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44544 - "GET /api/v1/scenarios/943f81a1-9056-436f-949b-6f789c86cf2a/comparison HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44546 - "PATCH /api/v1/scenarios/943f81a1-9056-436f-949b-6f789c86cf2a HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44552 - "GET /api/v1/scenarios/943f81a1-9056-436f-949b-6f789c86cf2a/comparison HTTP/1.1" 200 OK
+P04 PASS | expected: double P001 monthly volume, compare both states and reset | actual: monthly_volume=2000, both states match the recalculated oracle; reset restored both
+INFO:     127.0.0.1:44568 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 201 Created
+INFO:     127.0.0.1:44578 - "PATCH /api/v1/scenarios/1ad3080f-3173-4db5-a900-9b18031232a9 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44582 - "GET /api/v1/scenarios/1ad3080f-3173-4db5-a900-9b18031232a9/comparison HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44596 - "PATCH /api/v1/scenarios/1ad3080f-3173-4db5-a900-9b18031232a9 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44604 - "GET /api/v1/scenarios/1ad3080f-3173-4db5-a900-9b18031232a9/comparison HTTP/1.1" 200 OK
+P05 PASS | expected: increase P001 hourly rate by 25%, compare both states and reset | actual: hourly_cost_rub=1500.0, both states match the recalculated oracle; reset restored both
+INFO:     127.0.0.1:44616 - "POST /api/v1/processes/import HTTP/1.1" 422 Unprocessable Entity
+P06 PASS | expected: negative P001 processing_min rejected with a schema error | actual: HTTP 422 PROCESS_SCHEMA: -1 is less than the minimum of 0
+INFO:     127.0.0.1:44630 - "POST /api/v1/processes/import HTTP/1.1" 422 Unprocessable Entity
+P07 PASS | expected: unknown P001 next_steps target rejected with a logical error | actual: HTTP 422 UNKNOWN_EDGE_TARGET: Связь указывает на неизвестный шаг.
+INFO:     127.0.0.1:44634 - "POST /api/v1/processes/import HTTP/1.1" 201 Created
+INFO:     127.0.0.1:44648 - "GET /api/v1/processes/b299ae23-a964-475f-9cbf-470bcde0e286/kpi HTTP/1.1" 200 OK
+P08 PASS | expected: P002 JSON import and metrics match the official oracle | actual: active_minutes=155, waiting_minutes=525, cycle_minutes=680, monthly_labor_hours=103.333, monthly_labor_cost_rub=144667
+INFO:     127.0.0.1:44650 - "POST /api/v1/processes/import HTTP/1.1" 201 Created
+INFO:     127.0.0.1:44656 - "GET /api/v1/processes/102efaa4-fe5a-4a5c-ab8a-2e7a1adc5c2a/kpi HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44668 - "POST /api/v1/processes/102efaa4-fe5a-4a5c-ab8a-2e7a1adc5c2a/analyses HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:44678 - "GET /api/v1/analyses/75c94198-679c-46ff-90d7-9a6b5259bd13 HTTP/1.1" 200 OK
+P09 PASS (technical); BLOCKED (expert review) | expected: P003 numerical baseline and reasoned recommendations or explanation | actual: active_minutes=2.9, waiting_minutes=3.4, cycle_minutes=6.3, monthly_labor_hours=14.5, monthly_labor_cost_rub=15950; states=PENDING → COMPLETED, recommendations=0, reason=Максимум активной работы 2 мин, максимум ожидания 3 мин. Максимальная указанная частота ошибок 0.5%. По опубликованным порогам оснований менять параметры нет.
+INFO:     127.0.0.1:44680 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44682 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44684 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 201 Created
+INFO:     127.0.0.1:44686 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44688 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44700 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44716 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/analyses HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:44722 - "GET /api/v1/analyses/5ebc91f0-ec76-4171-9496-219197581581 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44726 - "GET /api/v1/analyses/5ebc91f0-ec76-4171-9496-219197581581 HTTP/1.1" 200 OK
+P10 PASS (technical); BLOCKED (expert review) | expected: manual-only automation and active reduction rejected; organizational waiting hypotheses reviewed separately | actual: HTTP 422 for automation, reduced active time and automated execution hypothesis; organizational waiting accepted, states=PENDING → COMPLETED
+INFO:     127.0.0.1:44732 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+P11 PASS | expected: processing_min and processing_factor cannot be used together | actual: HTTP 422 TO_BE_SCHEMA: Укажите только одно из полей: processing_min, processing_factor.
+INFO:     127.0.0.1:44742 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 201 Created
+INFO:     127.0.0.1:44754 - "POST /api/v1/scenarios/29f8ec78-6d8c-4846-be79-7b63297fbe87/patches HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44770 - "POST /api/v1/scenarios/29f8ec78-6d8c-4846-be79-7b63297fbe87/patches HTTP/1.1" 200 OK
+P12 PASS | expected: repeated factor uses original 18 minutes, resulting in 9 minutes every time | actual: original=18, factor=0.5, resulting minutes=9.0 after two repeated patches
+INFO:     127.0.0.1:44784 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44792 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44806 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44822 - "GET /api/v1/scenarios/95737ce7-198b-4a66-9d08-3dc17724d66a HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44838 - "POST /api/v1/scenarios/95737ce7-198b-4a66-9d08-3dc17724d66a/patches HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44846 - "GET /api/v1/scenarios/95737ce7-198b-4a66-9d08-3dc17724d66a HTTP/1.1" 200 OK
+P13 PASS | expected: unknown or duplicate step and foreign process_id rejected, mixed patch atomic | actual: three HTTP 422 errors (UNKNOWN_STEP, DUPLICATE_OVERRIDE, PROCESS_ID_MISMATCH); rejected mixed patch was atomic
+INFO:     127.0.0.1:44862 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44868 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44874 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44880 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44896 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 201 Created
+INFO:     127.0.0.1:44900 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 201 Created
+P14 PASS (technical); BLOCKED (expert review) | expected: human-review automation requires a concrete verification mechanism | actual: official control accepted, missing or explicitly autonomous control rejected; analyzer has 1 automated candidates
+INFO:     127.0.0.1:44906 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44912 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44928 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 201 Created
+P15 PASS (technical); BLOCKED (expert review) | expected: waiting reduction requires a separate hypothesis; active-only edits preserve waiting | actual: missing or explicitly dependent waiting assumption rejected; active-only waiting unchanged; analyzer has 3 waiting hypotheses
+INFO:     127.0.0.1:44942 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 201 Created
+INFO:     127.0.0.1:44958 - "GET /api/v1/scenarios/44f98620-1963-4d53-abe7-c91ab1e0c086 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44962 - "POST /api/v1/scenarios/44f98620-1963-4d53-abe7-c91ab1e0c086/preview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44972 - "GET /api/v1/scenarios/44f98620-1963-4d53-abe7-c91ab1e0c086 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44978 - "PATCH /api/v1/scenarios/44f98620-1963-4d53-abe7-c91ab1e0c086 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44992 - "PATCH /api/v1/scenarios/44f98620-1963-4d53-abe7-c91ab1e0c086 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45002 - "GET /api/v1/scenarios/44f98620-1963-4d53-abe7-c91ab1e0c086/comparison HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45016 - "GET /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8 HTTP/1.1" 200 OK
+P16 PASS | expected: preview makes no persistent writes; reset recovers As-Is and original context | actual: preview changed effective context without writing; reset restored source KPI and left original JSON intact
+INFO:     127.0.0.1:45018 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 201 Created
+INFO:     127.0.0.1:45034 - "POST /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8/scenarios HTTP/1.1" 201 Created
+INFO:     127.0.0.1:45048 - "POST /api/v1/scenarios/8a191624-9085-4a2f-8629-e378279aab8c/patches HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45064 - "GET /api/v1/processes/6b81e416-e3c6-412c-b086-4c651693a6c8 HTTP/1.1" 200 OK
+E2E PASS | expected: analyze, preview, accept or reject a recommendation, then correct a parameter | actual: poll PENDING → COMPLETED, preview, selected recommendation, explicit rejection, user correction, intact As-Is
+INFO:     127.0.0.1:45072 - "POST /api/v1/processes/import HTTP/1.1" 201 Created
+INFO:     127.0.0.1:45074 - "POST /api/v1/processes/b949a892-13a0-4e7a-9e35-51d19736d514/scenarios HTTP/1.1" 201 Created
+INFO:     127.0.0.1:45078 - "GET /api/v1/scenarios/eb82f241-db7e-4f4b-826a-4292bcb5ffb3/comparison HTTP/1.1" 200 OK
+SYNTHETIC PASS | expected: single step, zero active time, increased waiting | actual: single step without error_rate, waiting 2 → 3, active reduction null, cycle reduction −50%

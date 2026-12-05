@@ -1,8 +1,22 @@
 flowchart LR
-    UI["Браузер · чат и сохранённый To-Be"] <-->|"HTTP / SSE"| H["Backend · область процесса и чата"]
-    H --> C["OpenRouter · Nemotron 3.5 Super VL (free)"]
-    H --> R["Режим правил при недоступности"]
-    H <-->|"MCP SDK · транспорт в памяти"| M["MCP: шаг, KPI, рекомендации, preview"]
-    M --> B["Backend · снимок, политики, расчёт"]
-    B <--> DB[("PostgreSQL")]
-    UI -->|"Явное подтверждение"| B
+    accTitle: Чат · провайдеры и границы доступа
+    UI["Frontend · чат и сохранённый To-Be"]
+    OR["OpenRouter · Nemotron 3.5 Super VL"]
+    subgraph B["Процесс Backend"]
+      H["Контроллер чата · подготовка контекста и SSE"]
+      A["ml/chat/process_assistant.py<br/>Проверка разрешения, намерения и аргументов"]
+      R["ml/chat/rules.py · резерв"]
+      M["MCP-сервер Backend<br/>Шаг, KPI, рекомендации, предпросмотр"]
+      T["Backend · снимок, валидация и расчёт"]
+      P["Backend · карточка и явное подтверждение"]
+      H --> A
+      A -->|"Контекст или модель недоступны"| R
+      A <-->|"MCP SDK · сессия в памяти"| M
+      M --> T
+      H --> P
+      P --> T
+    end
+    UI <-->|"HTTP / SSE"| H
+    A <-->|"HTTPS · ключ и allowlist процесса"| OR
+    UI -->|"POST confirm"| P
+    P -->|"Запись после подтверждения"| DB[("PostgreSQL")]

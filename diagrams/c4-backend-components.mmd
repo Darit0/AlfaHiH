@@ -1,57 +1,40 @@
-flowchart LR
-    front["Клиент Frontend<br/>граница интеграции"]
-    pg[("PostgreSQL<br/>Снимки, анализы, сценарии")]
-    subgraph backend["AI Process Architect · Backend"]
-        subgraph http["controllers"]
-            api["FastAPI REST<br/>Маршруты, DTO, ошибки"]
-            chat_http["Чат SSE<br/>Поток, ошибки и отмена"]
-        end
-        subgraph app["application"]
-            imports["Импорт и чтение As-Is"]
-            analysis["Analysis Service<br/>Контракт и подготовка результата"]
-            scenario["Scenario Service<br/>Создание, выбор, preview, reset"]
-            chat_context["Chat context<br/>Сохранённые данные и история сеанса"]
-        end
-        subgraph domain["domain"]
-            topology["Graph Validator<br/>DAG и порядок линейных шагов"]
-            validation["Validation<br/>Draft 2020-12"]
-            graph_service["Graph Service<br/>Узлы и связи"]
-            calculator["KPI Calculator<br/>Общий контекст и дельты"]
-            to_be["To-Be<br/>Материализация и допущения"]
-            patch["Graph Patch Engine<br/>Политики и update_step"]
-        end
-        subgraph infra["infrastructure"]
-            runner["Analysis Runner<br/>Фоновое исполнение"]
-            ml["Встроенный анализатор<br/>или Python-провайдер"]
-            orm["Repository / SQLAlchemy<br/>Транзакции и JSONB"]
-            chat_provider["Локальные правила чата<br/>или Python-провайдер"]
-        end
-        chat_http --> chat_context
-        chat_http -->|"ChatRequest / AsyncIterator"| chat_provider
-        chat_context -->|"Только чтение"| orm
-        chat_context --> to_be
-        api --> imports
-        api --> analysis
-        api --> scenario
-        api -->|"Фоновая задача"| runner
-        imports --> topology
-        imports --> calculator
-        topology --> validation
-        topology --> graph_service
-        runner -->|"Запрос и результат"| analysis
-        runner -->|"Python / Pydantic"| ml
-        analysis --> to_be
-        scenario --> to_be
-        scenario --> patch
-        to_be --> patch
-        to_be --> calculator
-        to_be --> validation
-        patch --> topology
-        imports -->|"Storage"| orm
-        analysis -->|"Storage"| orm
-        scenario -->|"Storage"| orm
-        runner --> orm
+flowchart TB
+    accTitle: C4 L3 · Компоненты Backend
+    UI["Frontend · React"]
+    DB[("PostgreSQL")]
+    OR["OpenRouter"]
+    subgraph B["Backend · один процесс Uvicorn"]
+      direction TB
+      subgraph HTTP["Контроллеры"]
+        API["controllers/api.py<br/>Импорт, анализ, To-Be"]
+        CHAT["controllers/chat.py<br/>SSE и POST confirm"]
+      end
+      subgraph APP["Прикладные сервисы"]
+        FLOW["application/{processes,analyses,scenarios}.py<br/>Снимки, задачи и To-Be"]
+        CONTEXT["application/chat.py<br/>Контекст процесса и сохранённого сценария"]
+        STORE["application/chat_proposals.py<br/>Карточки в памяти и проверка ревизии"]
+        TOOLS["application/chat_tools.py<br/>Чтение и предпросмотр"]
+      end
+      RUN["infrastructure/analysis/runner.py<br/>Очередь исполнителя, провайдер и таймаут"]
+      MCP["infrastructure/chat/mcp_tools.py<br/>MCP-сервер и локальная сессия"]
+      DOMAIN["domain/services/<br/>Валидация, Graph Patch, материализация и KPI"]
+      REPO["infrastructure/persistence/repository.py<br/>Снимки, транзакции и блокировка строки"]
+      subgraph ML["Провайдеры · ml/"]
+        ENGINE["analysis/<br/>Правила и Recommendation Engine"]
+        BOT["chat/<br/>Помощник, MCP-клиент, OpenRouter и резерв"]
+      end
+      API --> FLOW & RUN
+      CHAT --> CONTEXT & STORE & BOT
+      FLOW --> DOMAIN & REPO
+      RUN --> FLOW & REPO
+      RUN -->|"AnalysisRequest / AnalysisResult"| ENGINE
+      CONTEXT --> REPO
+      BOT -->|"MCP SDK в памяти"| MCP
+      MCP --> TOOLS
+      STORE --> TOOLS & REPO
+      TOOLS --> DOMAIN
     end
-    front -->|"REST / JSON и polling"| api
-    front -->|"POST / SSE"| chat_http
-    orm -->|"Чтение и запись"| pg
+    UI -->|"REST"| API
+    UI <-->|"POST / потоки SSE и JSON"| CHAT
+    BOT <-->|"HTTPS"| OR
+    REPO <-->|"SQL"| DB

@@ -1,5 +1,9 @@
 flowchart LR
-    analyst(["Аналитик процесса"])
-    product["AI Process Architect<br/>Анализ и сравнение бизнес-процессов"]
-    analyst -->|"Загружает процесс, задаёт допущения"| product
-    product -->|"Показывает As-Is, рекомендации, To-Be и KPI"| analyst
+    accTitle: C4 L1 · Контекст AI Process Architect
+    analyst(["Бизнес-аналитик<br/>Загружает процессы и проверяет гипотезы"])
+    system["AI Process Architect<br/>Анализ линейного процесса, To-Be и сравнение KPI"]
+    model["OpenRouter<br/>Внешний сервис языковой модели"]
+    analyst -->|"JSON As-Is, изменения To-Be, вопросы"| system
+    system -->|"Граф, рекомендации, KPI и карточки чата"| analyst
+    system -->|"HTTPS · опциональный чат разрешённых процессов"| model
+    model -->|"Ответы и запросы инструментов"| system

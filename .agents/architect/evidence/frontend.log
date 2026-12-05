@@ -1,0 +1,60 @@
+
+> ai-process-architect-frontend@0.1.0 build
+> tsc --noEmit && vite build --outDir /tmp/alfahih-architect-frontend-dist
+
+vite v8.0.13 building client environment for production...
+[2Ktransforming...✓ 21 modules transformed.
+
+(!) outDir /tmp/alfahih-architect-frontend-dist is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+rendering chunks...
+computing gzip size...
+../../../../../../tmp/alfahih-architect-frontend-dist/index.html                   0.36 kB │ gzip:  0.26 kB
+../../../../../../tmp/alfahih-architect-frontend-dist/assets/index-Bl1r7hyY.css    7.02 kB │ gzip:  2.31 kB
+../../../../../../tmp/alfahih-architect-frontend-dist/assets/index-DtGrVYks.js   259.38 kB │ gzip: 80.20 kB
+
+✓ built in 82ms
+
+> ai-process-architect-frontend@0.1.0 test:transport
+> node --experimental-strip-types tests/transport.test.mjs
+
+✔ SSE восстанавливает UTF-8 и события, разделённые между сетевыми фрагментами (20.023647ms)
+✔ SSE: терминальная ошибка (1.358562ms)
+✔ SSE: разрыв без done (0.599117ms)
+✔ SSE: неверный MIME (0.172959ms)
+✔ SSE: отмена передаётся в fetch через AbortSignal (0.235918ms)
+✔ REST: ошибка валидации сохраняет подробность с идентификатором шага (0.804476ms)
+✔ SSE возвращает предложение только после done и при opt-in (5.606898ms)
+✔ SSE: повтор без opt-in только после отказа старого Backend (1.233952ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 34.099658
+
+> ai-process-architect-frontend@0.1.0 test:e2e
+> playwright test --output=/tmp/alfahih-architect-e2e
+
+
+Running 11 tests using 1 worker
+
+(node:246491) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 tests/acceptance.spec.ts:71:1 › P01–P03: импорт, граф и официальный To-Be (402ms)
+  ✓   2 tests/acceptance.spec.ts:87:1 › P04–P05 и DR-01: месячный контекст обеих сторон (4.4s)
+  ✓   3 tests/acceptance.spec.ts:117:1 › P06–P08: ошибки импорта и P002 (297ms)
+  ✓   4 tests/acceptance.spec.ts:141:1 › P09: P003, причины отсутствия улучшений и сценарий с нулём предложений (2.6s)
+  ✓   5 tests/acceptance.spec.ts:152:1 › P10, P14, P15: политики и независимые гипотезы в анализе (2.7s)
+  ✓   6 tests/acceptance.spec.ts:167:1 › P11 и P13: несовместимые поля и неверные идентификаторы To-Be (250ms)
+  ✓   7 tests/acceptance.spec.ts:181:1 › P12, DR-02, DR-03: независимые режимы, запись, повторная правка и обратный импорт (5.3s)
+  ✓   8 tests/acceptance.spec.ts:237:1 › P16: сброс предварительный и явный, исходный снимок неизменен (692ms)
+  ✓   9 tests/acceptance.spec.ts:248:1 › SSE: вопрос, уточнение, ошибка HTTP, отмена и смена процесса (718ms)
+  ✓  10 tests/acceptance.spec.ts:303:1 › границы графа: один и тридцать шагов в узком окне (331ms)
+  -  11 tests/acceptance.spec.ts:325:1 › SSE proposal: отклонение, черновик, подтверждение и обновление To-Be
+
+  1 skipped
+  10 passed (18.6s)

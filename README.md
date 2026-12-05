@@ -10,11 +10,21 @@
 docker compose up --build -d --wait
 ```
 
-Compose запускает Backend и PostgreSQL. API доступен через [Swagger UI](http://127.0.0.1:8000/docs). Для Frontend выделен каталог [frontend/](frontend/), интерфейс пока в разработке.
+Compose запускает Backend и PostgreSQL. API доступен через [Swagger UI](http://127.0.0.1:8000/docs). В другом терминале запустите клиент.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Откройте [интерфейс](http://127.0.0.1:5173). Из корня репозитория запустите официальный smoke командой `python3 scripts/smoke.py http://127.0.0.1:8000`.
 
 ## Репозиторий
 
 - [Backend](backend/README.md) — запуск, конфигурация и smoke-проверка.
-- [Материалы организаторов](datasets/README.md) — схемы, примеры процессов, формулы и критерии приёмки.
-- [OpenAPI](docs/openapi.json) и [диаграммы](diagrams/) — контракт и архитектура проекта.
+- [Frontend](frontend/README.md) — запуск клиента и браузерные тесты.
+- [ML](ml/) — Python-провайдеры анализа и чата внутри Backend. [Контракт интеграции](.agents/ml/INTEGRATION.md).
+- [Материалы организаторов](datasets/README.md) — описание кейса, схемы, примеры процессов, формулы и критерии приёмки.
+- [OpenAPI](.agents/shared/openapi.json), [диаграммы](diagrams/README.md) и [приёмка переноса](.agents/architect/ARCHITECTURE_VERIFICATION.md).
 - [AGENTS.md](AGENTS.md) — общие правила работы в репозитории.

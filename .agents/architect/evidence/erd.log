@@ -1,0 +1,14 @@
+analyses | analyses_pkey
+analyses | ix_analyses_process_id
+processes | processes_pkey
+scenarios | ix_scenarios_analysis_id
+scenarios | ix_scenarios_process_id
+scenarios | scenarios_pkey
+analyses | analyses_pkey | PRIMARY KEY (id)
+analyses | analyses_process_id_fkey | FOREIGN KEY (process_id) REFERENCES processes(id) ON DELETE CASCADE
+analyses | ck_analyses_status | CHECK ((status = ANY (ARRAY['PENDING'::text, 'PROCESSING'::text, 'COMPLETED'::text, 'FAILED'::text])))
+processes | processes_pkey | PRIMARY KEY (id)
+scenarios | ck_scenarios_type | CHECK ((type = ANY (ARRAY['PARAMETRIC'::text, 'STRUCTURAL'::text])))
+scenarios | scenarios_analysis_id_fkey | FOREIGN KEY (analysis_id) REFERENCES analyses(id) ON DELETE SET NULL
+scenarios | scenarios_pkey | PRIMARY KEY (id)
+scenarios | scenarios_process_id_fkey | FOREIGN KEY (process_id) REFERENCES processes(id) ON DELETE CASCADE

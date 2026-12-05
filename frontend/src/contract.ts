@@ -1,4 +1,4 @@
-// REST models derived from docs/openapi.json.
+// REST models derived from .agents/shared/openapi.json.
 export interface AnalysisInput {
   goals?: Array<string>
 }

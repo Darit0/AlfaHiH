@@ -1,4 +1,5 @@
 erDiagram
+    accTitle: PostgreSQL · модель данных прикладных таблиц
     processes ||--o{ analyses : "analyzed by"
     processes ||--o{ scenarios : "basis for"
     analyses o|--o{ scenarios : "optionally supplies"
@@ -13,8 +14,8 @@ erDiagram
     }
     analyses {
         uuid id PK
-        uuid process_id FK
-        text status
+        uuid process_id FK "Indexed, ON DELETE CASCADE"
+        text status "CHECK: PENDING, PROCESSING, COMPLETED, FAILED"
         jsonb result "Nullable"
         text error_message "Nullable"
         timestamptz created_at
@@ -22,10 +23,10 @@ erDiagram
     }
     scenarios {
         uuid id PK
-        uuid process_id FK
-        uuid analysis_id FK "Nullable, ON DELETE SET NULL"
+        uuid process_id FK "Indexed, ON DELETE CASCADE"
+        uuid analysis_id FK "Nullable, indexed, ON DELETE SET NULL"
         text name
-        text type
+        text type "CHECK: PARAMETRIC, STRUCTURAL"
         jsonb graph
         jsonb parameters "Overrides and comparison context"
         jsonb assumptions "Metric and origin"

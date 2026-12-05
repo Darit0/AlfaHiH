@@ -1,29 +1,31 @@
 sequenceDiagram
+    accTitle: Чат · жизненный цикл предложения To-Be
     actor U as Пользователь
-    participant UI as Браузер
-    participant B as Backend
+    participant UI as Frontend
+    participant B as Backend REST/SSE
+    participant ML as ML-помощник
     participant L as OpenRouter
-    participant M as MCP SDK
+    participant M as MCP-сервер Backend
     participant D as PostgreSQL
     U->>UI: Указывает шаг, минуты и допущение
     UI->>B: POST chat/stream с supports_proposals
-    B->>D: Читает сохранённый сценарий и ревизию
-    B->>M: initialize и tools/list
-    B->>L: Запрос с доступными инструментами
-    L-->>B: Вызов preview_step_update
-    B->>M: tools/call
-    M->>B: Расчёт preview на снимке
-    B-->>M: Исходное время, новое время, KPI и допущение
-    M-->>B: Структурированный результат
-    B->>L: Результат MCP
-    L-->>B: Завершённый текст
+    B->>D: Читает сохранённый To-Be и ревизию
+    B->>ML: Передаёт ChatRequest
+    ML->>M: SDK в памяти · tools/list
+    ML->>L: Запрос с доступными инструментами
+    L-->>ML: Вызов preview_step_update
+    ML->>M: tools/call · проверенные минуты и допущение
+    M-->>ML: Предпросмотр · было, стало, KPI и допущение
+    ML->>L: Результат инструмента
+    L-->>ML: Завершённый ответ
+    ML-->>B: Текст и кандидат изменения
+    B->>B: Повторный расчёт · карточка на 10 минут
     B-->>UI: SSE token, proposal, done
     alt Применить
         U->>UI: Подтверждает карточку
         UI->>B: POST confirm без тела
-        B->>D: Блокировка строки и проверка ревизии
-        D-->>B: Запись или конфликт
-        B-->>UI: ScenarioView или HTTP 409
+        B->>D: Блокировка строки, сверка ревизии и запись
+        B-->>UI: ScenarioView с KPI или HTTP 409
     else Отклонить
-        U->>UI: Закрывает карточку
+        U->>UI: Закрывает карточку локально
     end
