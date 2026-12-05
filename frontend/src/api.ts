@@ -1,6 +1,6 @@
 import type { ChatStreamInput, ErrorResponse } from './contract'
 
-const base = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '')
+const base = (import.meta.env?.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '')
 
 async function request(path: string, method: string, body?: unknown, signal?: AbortSignal, accept = 'application/json') {
   let response: Response

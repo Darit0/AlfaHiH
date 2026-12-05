@@ -83,6 +83,9 @@ nav button[aria-current] { color: var(--accent); background: #fbeaed; }
 .bar i + i { background: #a4c3ed; }
 .edge { padding-left: 23px; color: var(--blue); line-height: 1; }
 .details h2 { margin-top: 6px; }
+.context-heading { flex-wrap: nowrap; gap: 8px; }
+.context-heading h2 { margin: 0; font-size: 18px; }
+.context-heading button { flex-shrink: 0; }
 .details p { margin: 6px 0; }
 .details { padding: 16px 24px; }
 .accent, .field-error { color: var(--accent); }

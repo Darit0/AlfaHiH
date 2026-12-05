@@ -1,9 +1,9 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import process from '../../datasets/processes/P001.json'
-import second from '../../datasets/processes/P002.json'
-import third from '../../datasets/processes/P003.json'
-import official from '../../datasets/scenario_P001_to_be.json'
+import process from '../../datasets/processes/P001.json' with { type: 'json' }
+import second from '../../datasets/processes/P002.json' with { type: 'json' }
+import third from '../../datasets/processes/P003.json' with { type: 'json' }
+import official from '../../datasets/scenario_P001_to_be.json' with { type: 'json' }
 
 function input(page: Page, label: string, value: unknown, name = 'case.json') {
   return page.getByLabel(label, { exact: true }).setInputFiles({
@@ -105,7 +105,9 @@ test('P04–P05 и DR-01: месячный контекст обеих стор�
   }
   await evidence(page, info, 'hourly-rate')
   await page.getByRole('button', { name: 'Открыть исходный As-Is' }).click()
-  await expect(page.getByText(/1\s000 заявок\/мес\. · 1\s200 ₽\/час/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Исходный процесс As-Is' })).toBeVisible()
+  await expect(page.locator('.details:visible').filter({ hasText: 'Исходные условия' })
+    .getByText(/1\s000 заявок\/мес\. · 1\s200 ₽\/час/)).toBeVisible()
   await page.getByRole('button', { name: 'Сравнение', exact: true }).click()
   await preview(page, () => page.getByRole('button', { name: 'Вернуть исходные условия' }).click())
   expect((await save(page)).comparison.effective_context).toEqual(initial.original_context)
@@ -113,9 +115,16 @@ test('P04–P05 и DR-01: месячный контекст обеих стор�
 
 test('P06–P08: ошибки импорта и P002', async ({ page }) => {
   await page.goto('/')
-  const failures = [{ processing_min: -1 }, { next_steps: ['missing'] }]
-  for (const fields of failures) {
+  const failures = [
+    { fields: { processing_min: -1 }, code: 'PROCESS_SCHEMA' },
+    { fields: { next_steps: ['missing'] }, code: 'UNKNOWN_EDGE_TARGET' },
+  ]
+  for (const { fields, code } of failures) {
+    const pending = page.waitForResponse(item => item.url().endsWith('/processes/import'))
     await input(page, 'JSON As-Is', { ...process, steps: [{ ...process.steps[0], ...fields }, ...process.steps.slice(1)] })
+    const response = await pending
+    expect(response.status()).toBe(422)
+    expect((await response.json()).error.code).toBe(code)
     await expect(page.getByRole('alert')).toContainText('HTTP 422')
     await expect(page.getByRole('heading', { name: 'Импорт процесса' })).toBeVisible()
   }
@@ -181,6 +190,7 @@ test('P12, DR-02, DR-03: независимые режимы, запись, по
   const direct = await preview(page, () => page.getByLabel('Значение · Работа').fill('15'))
   expect(direct.graph.nodes[1]).toMatchObject({ processing_min: 15, waiting_min: 36 })
   await save(page)
+  await evidence(page, info, 'saved-s2')
   await row(page, 's3').click()
   await expect(row(page, 's3')).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Предыдущий' }).click()
@@ -194,9 +204,14 @@ test('P12, DR-02, DR-03: независимые режимы, запись, по
   const started = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Скачать файл' }).click()
   const file = await started
-  const exported = JSON.parse(await readFile((await file.path())!, 'utf8'))
+  const downloaded = await file.path()
+  const exported = JSON.parse(await readFile(downloaded, 'utf8'))
   expect(exported).toEqual((await readScenario(page, initial.id)).parameters)
-  const roundTrip = await importScenario(page, exported)
+  const reimported = page.waitForResponse(item => item.url().endsWith('/scenarios') && item.request().method() === 'POST')
+  await page.getByLabel('JSON To-Be', { exact: true }).setInputFiles(downloaded)
+  const roundTripResponse = await reimported
+  expect(roundTripResponse.status()).toBe(201)
+  const roundTrip = await roundTripResponse.json()
   expect(roundTrip.parameters).toEqual(exported)
   expect(roundTrip.comparison).toEqual(direct.comparison)
   await page.getByRole('button', { name: 'Изменить время' }).click()
@@ -247,8 +262,11 @@ test('SSE: вопрос, уточнение, ошибка HTTP, отмена и 
     await expect(page.getByRole('button', { name: 'Остановить' })).toHaveCount(0)
     return response.request().postDataJSON()
   }
-  await ask('Как изменилось ожидание на S2?')
-  const followup = await ask('А сколько было раньше?')
+  await ask('Сколько ожидания на S2 в исходном As-Is?')
+  await expect(page.locator('.chat-log .assistant').nth(0)).toContainText('ожидание — 40 мин')
+  const followup = await ask('А сколько активной работы на S2?')
+  await expect(page.locator('.chat-log .assistant').nth(1)).toContainText('активная работа — 18 мин')
+  await expect(page.locator('.chat-log .assistant').nth(1)).not.toContainText('To-Be')
   expect(followup.history).toHaveLength(2)
   expect(followup.scenario_id).toBe(scenario.id)
   await expect(page.locator('.chat-log .assistant')).toHaveCount(2)

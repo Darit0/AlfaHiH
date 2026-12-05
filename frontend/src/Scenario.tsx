@@ -263,7 +263,7 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
       <GraphPanel process={process} target={view} stepId={selected} onSelect={select}/>
       <section className="card details">
         {panel === 'context' ? <>
-          <div className="row spread"><h2 ref={panelTitle} tabIndex={-1}>Условия сравнения</h2><button onClick={closePanel}>Закрыть</button></div>
+          <div className="row spread context-heading"><h2 ref={panelTitle} tabIndex={-1}>Условия сравнения</h2><button onClick={closePanel}>Закрыть</button></div>
           <p className="blue">Применяются к As-Is и To-Be</p>
           <hr/><strong>Исходный снимок As-Is</strong>
           <p className="muted">{fmt(originals.monthly_volume)} заявок/мес. · {fmt(originals.hourly_cost_rub)} ₽/час</p>
