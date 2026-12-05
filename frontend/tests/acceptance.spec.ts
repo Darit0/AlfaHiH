@@ -1,0 +1,299 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import process from '../../datasets/processes/P001.json'
+import second from '../../datasets/processes/P002.json'
+import third from '../../datasets/processes/P003.json'
+import official from '../../datasets/scenario_P001_to_be.json'
+
+function input(page: Page, label: string, value: unknown, name = 'case.json') {
+  return page.getByLabel(label, { exact: true }).setInputFiles({
+    name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value)),
+  })
+}
+
+async function start(page: Page, source: { process_id: string; name: string } = process) {
+  await page.goto('/')
+  const response = page.waitForResponse(item => item.url().endsWith('/processes/import'))
+  await input(page, 'JSON As-Is', source, `${source.process_id}.json`)
+  expect((await response).status()).toBe(201)
+  await expect(page.getByRole('heading', { name: source.name })).toBeVisible()
+}
+
+async function importScenario(page: Page, value: unknown = official, status = 201) {
+  const request = page.waitForResponse(item => item.url().endsWith('/scenarios') && item.request().method() === 'POST')
+  await input(page, 'JSON To-Be', value)
+  const response = await request
+  expect(response.status()).toBe(status)
+  return response.json()
+}
+
+async function analyze(page: Page) {
+  await page.getByRole('button', { name: 'Запустить анализ' }).click()
+  await expect(page.getByText('Анализ завершён', { exact: true })).toBeVisible()
+}
+
+async function fromAnalysis(page: Page, empty = false) {
+  const request = page.waitForResponse(item => item.url().endsWith('/scenarios') && item.request().method() === 'POST')
+  await page.getByRole('button', { name: empty ? 'Создать To-Be без рекомендаций' : 'Создать To-Be', exact: true }).click()
+  const response = await request
+  expect(response.status()).toBe(201)
+  return response.json()
+}
+
+async function preview(page: Page, edit: () => Promise<unknown>) {
+  const pending = page.waitForResponse(item => item.url().endsWith('/preview') && item.status() === 200)
+  await edit()
+  const response = await pending
+  await expect(page.getByText('Пересчитан предпросмотр')).toBeVisible()
+  return response.json()
+}
+
+async function save(page: Page) {
+  const pending = page.waitForResponse(item => item.request().method() === 'PATCH')
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  const response = await pending
+  expect(response.status()).toBe(200)
+  await expect(page.getByText('Правки сохранены')).toBeVisible()
+  return response.json()
+}
+
+async function readScenario(page: Page, id: string) {
+  const response = await page.request.get(`/api/v1/scenarios/${id}`)
+  expect(response.status()).toBe(200)
+  return response.json()
+}
+
+const row = (page: Page, id: string) => page.locator('.step').filter({ has: page.getByText(id, { exact: true }) })
+const asIs = (page: Page) => page.getByRole('navigation').getByRole('button', { name: 'As-Is', exact: true })
+const evidence = (page: Page, info: TestInfo, name: string) => page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true })
+
+test('P01–P03: импорт, граф и официальный To-Be', async ({ page }, info) => {
+  await start(page)
+  expect(await page.locator('.step-id').allTextContents()).toEqual(['s1','s2','s3','s4','s5','s6'])
+  await expect(page.locator('.edge')).toHaveCount(5)
+  await expect(page.getByText('68 + 245 мин')).toBeVisible()
+  await expect(page.getByText('313 мин', { exact: true })).toBeVisible()
+  const scenario = await importScenario(page)
+  expect(scenario.kpi).toMatchObject({ active_minutes: 42, waiting_minutes: 206, cycle_minutes: 248 })
+  expect(scenario.comparison.delta.gross_labor_saving_rub_per_month).toBe(520000)
+  await expect(page.getByText('313 → 248 мин')).toBeVisible()
+  await expect(page.locator('.edge')).toHaveCount(5)
+  await evidence(page, info, 'official-comparison')
+  await asIs(page).click()
+  await expect(page.getByText('68 + 245 мин')).toBeVisible()
+})
+
+test('P04–P05 и DR-01: месячный контекст обеих сторон', async ({ page }, info) => {
+  await start(page)
+  await analyze(page)
+  const { comparison: initial, id } = await fromAnalysis(page)
+  await page.getByRole('button', { name: 'Общий контекст' }).click()
+  const volume = await preview(page, () => page.getByLabel('Объём, заявок/мес.').fill('2000'))
+  for (const side of ['as_is', 'to_be']) {
+    expect(volume.comparison[side].monthly_labor_hours).toBeCloseTo(initial[side].monthly_labor_hours * 2)
+    expect(volume.comparison[side].monthly_labor_cost_rub).toBe(initial[side].monthly_labor_cost_rub * 2)
+    expect(volume.comparison[side].cycle_minutes).toBe(initial[side].cycle_minutes)
+  }
+  expect((await readScenario(page, id)).comparison).toEqual(initial)
+  await evidence(page, info, 'volume')
+  await preview(page, () => page.getByLabel('Объём, заявок/мес.').fill('1000'))
+  const rate = await preview(page, () => page.getByLabel('Ставка, ₽/час').fill('1500'))
+  for (const side of ['as_is', 'to_be']) {
+    expect(rate.comparison[side].monthly_labor_hours).toBe(initial[side].monthly_labor_hours)
+    expect(rate.comparison[side].monthly_labor_cost_rub).toBe(initial[side].monthly_labor_cost_rub * 1.25)
+    expect(rate.comparison[side].cycle_minutes).toBe(initial[side].cycle_minutes)
+  }
+  await evidence(page, info, 'hourly-rate')
+  await page.getByRole('button', { name: 'Открыть исходный As-Is' }).click()
+  await expect(page.getByText(/1\s000 заявок\/мес\. · 1\s200 ₽\/час/)).toBeVisible()
+  await page.getByRole('button', { name: 'Сравнение', exact: true }).click()
+  await preview(page, () => page.getByRole('button', { name: 'Вернуть исходные условия' }).click())
+  expect((await save(page)).comparison.effective_context).toEqual(initial.original_context)
+})
+
+test('P06–P08: ошибки импорта и P002', async ({ page }) => {
+  await page.goto('/')
+  const failures = [{ processing_min: -1 }, { next_steps: ['missing'] }]
+  for (const fields of failures) {
+    await input(page, 'JSON As-Is', { ...process, steps: [{ ...process.steps[0], ...fields }, ...process.steps.slice(1)] })
+    await expect(page.getByRole('alert')).toContainText('HTTP 422')
+    await expect(page.getByRole('heading', { name: 'Импорт процесса' })).toBeVisible()
+  }
+  await page.getByLabel('JSON As-Is', { exact: true }).setInputFiles({
+    name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{'),
+  })
+  await expect(page.getByRole('alert')).toContainText('Не удалось прочитать JSON')
+  await start(page, second)
+  await expect(page.getByText('155 + 525 мин')).toBeVisible()
+  await expect(page.getByText('680 мин', { exact: true })).toBeVisible()
+})
+
+test('P09: P003, причины отсутствия улучшений и сценарий с нулём предложений', async ({ page }, info) => {
+  await start(page, third)
+  await analyze(page)
+  await expect(page.getByRole('heading', { name: 'Рекомендаций нет' })).toBeVisible()
+  await expect(page.getByText(/Максимум активной работы/)).toBeVisible()
+  const scenario = await fromAnalysis(page, true)
+  expect(scenario.applied_recommendations).toEqual([])
+  expect(scenario.comparison.as_is).toEqual(scenario.comparison.to_be)
+  await evidence(page, info, 'manual-p003')
+})
+
+test('P10, P14, P15: политики и независимые гипотезы в анализе', async ({ page }, info) => {
+  await start(page)
+  await analyze(page)
+  await expect(page.getByText(/OCR и LLM с проверкой человеком/)).toBeVisible()
+  await expect(page.getByText(/извлечённые поля и комплектность по исходным документам/)).toBeVisible()
+  await expect(page.getByText('Гипотеза ожидания · S2:', { exact: true })).toBeVisible()
+  await fromAnalysis(page)
+  await row(page, 's4').click()
+  await page.getByRole('button', { name: 'Изменить время' }).click()
+  await expect(page.getByText('Работа фиксирована политикой ручного выполнения.')).toBeVisible()
+  await expect(page.getByLabel('Режим · Работа')).toHaveCount(0)
+  await expect(page.getByLabel('Режим · Ожидание')).toBeVisible()
+  await evidence(page, info, 'manual-policy')
+})
+
+test('P11 и P13: несовместимые поля и неверные идентификаторы To-Be', async ({ page }) => {
+  await start(page)
+  const [first, ...rest] = official.step_overrides
+  for (const body of [
+    { ...official, step_overrides: [{ ...first, processing_min: 5, processing_factor: 0.5 }, ...rest] },
+    { ...official, step_overrides: [{ ...first, step_id: 'missing' }, ...rest] },
+    { ...official, step_overrides: [first, first, ...rest] },
+    { ...official, process_id: 'P002' },
+  ]) {
+    await importScenario(page, body, 422)
+    await expect(page.getByRole('alert')).toContainText('HTTP 422')
+  }
+})
+
+test('P12, DR-02, DR-03: независимые режимы, запись, повторная правка и обратный импорт', async ({ page }, info) => {
+  await start(page)
+  await analyze(page)
+  const initial = await fromAnalysis(page)
+  await row(page, 's2').focus()
+  await page.keyboard.press('Enter')
+  await expect(row(page, 's2')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Изменить время' }).click()
+  await expect(page.getByRole('heading', { name: 'Редактор времени' })).toBeFocused()
+  await page.getByLabel('Режим · Работа').selectOption('min')
+  const direct = await preview(page, () => page.getByLabel('Значение · Работа').fill('15'))
+  expect(direct.graph.nodes[1]).toMatchObject({ processing_min: 15, waiting_min: 36 })
+  await save(page)
+  await row(page, 's3').click()
+  await expect(row(page, 's3')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Предыдущий' }).click()
+  await expect(row(page, 's2')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Изменить время' }).click()
+  await expect(page.getByLabel('Значение · Работа')).toHaveValue('15')
+  await preview(page, () => page.getByLabel('Значение · Работа').fill('14'))
+  await page.getByRole('button', { name: 'Отменить правки' }).click()
+  await expect(page.getByLabel('Значение · Работа')).toHaveValue('15')
+  await page.getByRole('button', { name: 'Скачать JSON' }).click()
+  const started = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Скачать файл' }).click()
+  const file = await started
+  const exported = JSON.parse(await readFile((await file.path())!, 'utf8'))
+  expect(exported).toEqual((await readScenario(page, initial.id)).parameters)
+  const roundTrip = await importScenario(page, exported)
+  expect(roundTrip.parameters).toEqual(exported)
+  expect(roundTrip.comparison).toEqual(direct.comparison)
+  await page.getByRole('button', { name: 'Изменить время' }).click()
+  await page.getByLabel('Режим · Работа').selectOption('factor')
+  const factor = await preview(page, () => page.getByLabel('Значение · Работа').fill('0.5'))
+  expect(factor.graph.nodes[1]).toMatchObject({ processing_min: 9, waiting_min: 36 })
+  await save(page)
+  await page.getByRole('button', { name: 'Изменить время' }).click()
+  await preview(page, () => page.getByLabel('Обоснование · Работа').fill('Повторная проверка от 18 минут.'))
+  expect((await save(page)).graph.nodes[1]).toMatchObject({ processing_min: 9, waiting_min: 36 })
+  await page.getByRole('button', { name: 'Изменить время' }).click()
+  await page.getByLabel('Режим · Ожидание').selectOption('min')
+  await page.getByLabel('Обоснование · Ожидание').fill('')
+  await page.getByLabel('Значение · Ожидание').fill('30')
+  await expect(page.getByText('Укажите обоснование.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Сохранить', exact: true })).toBeDisabled()
+  const waiting = await preview(page, () => page.getByLabel('Обоснование · Ожидание').fill('Выделить окна для разбора очереди.'))
+  expect(waiting.graph.nodes[1]).toMatchObject({ processing_min: 9, waiting_min: 30 })
+  await evidence(page, info, 'waiting-draft')
+})
+
+test('P16: сброс предварительный и явный, исходный снимок неизменен', async ({ page }) => {
+  await start(page)
+  const snapshot = await (await page.request.get(`/api/v1/processes/${new URL(page.url()).searchParams.get('process')}`)).json()
+  const first = await importScenario(page)
+  const reset = await preview(page, () => page.getByRole('button', { name: 'Сбросить сценарий' }).click())
+  expect(reset.comparison.to_be).toEqual(snapshot.kpi)
+  expect((await readScenario(page, first.id)).parameters).toEqual(first.parameters)
+  expect((await save(page)).parameters.step_overrides).toEqual([])
+  expect(await (await page.request.get(`/api/v1/processes/${snapshot.id}`)).json()).toEqual(snapshot)
+})
+
+test('SSE: вопрос, уточнение, ошибка HTTP, отмена и смена процесса', async ({ page }, info) => {
+  await start(page)
+  const scenario = await importScenario(page)
+  await page.getByRole('button', { name: 'Чат', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Свернуть' })).toBeFocused()
+  async function ask(question: string) {
+    await page.getByLabel('Вопрос').fill(question)
+    const pending = page.waitForResponse(item => item.url().endsWith('/chat/stream'))
+    await page.getByRole('button', { name: 'Отправить' }).click()
+    const response = await pending
+    expect(response.status()).toBe(200)
+    expect(response.headers()['content-type']).toContain('text/event-stream')
+    const body = await response.text()
+    expect(body).toContain('event: token')
+    expect(body).toContain('event: done')
+    await expect(page.getByRole('button', { name: 'Остановить' })).toHaveCount(0)
+    return response.request().postDataJSON()
+  }
+  await ask('Как изменилось ожидание на S2?')
+  const followup = await ask('А сколько было раньше?')
+  expect(followup.history).toHaveLength(2)
+  expect(followup.scenario_id).toBe(scenario.id)
+  await expect(page.locator('.chat-log .assistant')).toHaveCount(2)
+  await evidence(page, info, 'live-sse')
+  const rejected = await page.request.post(`/api/v1/processes/${scenario.process_id}/chat/stream`, {
+    data: { scenario_id: '00000000-0000-0000-0000-000000000001', message: 'Что изменилось на S2?' },
+  })
+  expect(rejected.status()).toBe(404)
+  // Delay the browser transport so the local provider cannot finish before cancellation.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false, latency: 800, downloadThroughput: -1, uploadThroughput: -1,
+  })
+  await page.getByLabel('Вопрос').fill('Объясни расчёт по S2')
+  await page.getByRole('button', { name: 'Отправить' }).click()
+  await page.getByRole('button', { name: 'Остановить' }).click()
+  await cdp.detach()
+  await expect(page.getByText('Ответ остановлен')).toBeVisible()
+  expect(await readScenario(page, scenario.id)).toEqual(scenario)
+  await page.getByRole('button', { name: 'Свернуть' }).click()
+  await expect(page.getByRole('button', { name: 'Чат', exact: true })).toBeFocused()
+  await page.getByRole('button', { name: 'Все процессы' }).click()
+  await input(page, 'JSON As-Is', third)
+  await page.getByRole('button', { name: 'Чат', exact: true }).click()
+  await expect(page.locator('.chat-log p')).toHaveCount(0)
+})
+
+test('границы графа: один и тридцать шагов в узком окне', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const count of [1, 30]) {
+    const source = { ...process, steps: Array.from({ length: count }, (_, index) => {
+      const { error_rate: _errorRate, ...template } = process.steps[0]
+      return {
+        ...template,
+        step_id: `long-${index + 1}`,
+        name: `Шаг ${index + 1} с длинным названием для проверки переноса строки`,
+        next_steps: index + 1 < count ? [`long-${index + 2}`] : [],
+      }
+    }) }
+    await start(page, source)
+    await expect(page.locator('.step')).toHaveCount(count)
+    await expect(page.locator('.edge')).toHaveCount(count - 1)
+    await page.locator('.step').last().focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('Доля ошибок: неизвестна')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  }
+})
