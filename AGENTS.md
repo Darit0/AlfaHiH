@@ -6,5 +6,6 @@
 
 - Код и миграции Backend находятся в [backend/](backend/), код Frontend — в [frontend/](frontend/). Общий запуск выполняется из корня по [README](README.md) и [compose.yaml](compose.yaml).
 - Backend использует [стартовый промпт](docs/backend/START_CODEX.md), [ролевые правила](docs/backend/AGENTS.md) и [ТЗ v1.4](docs/backend/BACKEND_SPEC.md). При продолжении работы сверяй состояние с [журналом прогресса](docs/backend/PROGRESS.md) и [результатами проверок](docs/backend/VERIFICATION.md).
+- Frontend использует [стартовый промпт](docs/frontend/START_CODEX.md), [ролевые правила](docs/frontend/AGENTS.md) и [ТЗ](docs/FRONTEND_SPEC.md).
 - Общие точки интеграции — [OpenAPI](docs/openapi.json), Python-типы в [backend/app/schemas.py](backend/app/schemas.py) (импорт `app.schemas`) и материалы в `diagrams/`.
 - Согласованные материалы, необходимые в отдельных рабочих копиях, хранятся в Git. Локальные заметки ролей можно хранить в игнорируемом `.agents/{architect,backend,frontend,ml}/`.

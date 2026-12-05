@@ -4,11 +4,13 @@ flowchart LR
     subgraph backend["AI Process Architect · Backend"]
         subgraph http["controllers"]
             api["FastAPI REST<br/>Маршруты, DTO, ошибки"]
+            chat_http["Чат SSE<br/>Поток, ошибки и отмена"]
         end
         subgraph app["application"]
             imports["Импорт и чтение As-Is"]
             analysis["Analysis Service<br/>Контракт и подготовка результата"]
             scenario["Scenario Service<br/>Создание, выбор, preview, reset"]
+            chat_context["Chat context<br/>Сохранённые данные и история сеанса"]
         end
         subgraph domain["domain"]
             topology["Graph Validator<br/>DAG и порядок линейных шагов"]
@@ -22,7 +24,12 @@ flowchart LR
             runner["Analysis Runner<br/>Фоновое исполнение"]
             ml["Встроенный анализатор<br/>или Python-провайдер"]
             orm["Repository / SQLAlchemy<br/>Транзакции и JSONB"]
+            chat_provider["Локальные правила чата<br/>или Python-провайдер"]
         end
+        chat_http --> chat_context
+        chat_http -->|"ChatRequest / AsyncIterator"| chat_provider
+        chat_context -->|"Только чтение"| orm
+        chat_context --> to_be
         api --> imports
         api --> analysis
         api --> scenario
@@ -46,4 +53,5 @@ flowchart LR
         runner --> orm
     end
     front -->|"REST / JSON и polling"| api
+    front -->|"POST / SSE"| chat_http
     orm -->|"Чтение и запись"| pg

@@ -2,6 +2,7 @@
 
 from enum import StrEnum
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 from pydantic import (
     AfterValidator,
@@ -165,3 +166,36 @@ class AnalysisResult(ContractModel):
     recommendations: list[Recommendation]
     no_improvement_reason: Explanation | None = None
     criteria: dict[str, int | float | str]
+
+
+ChatText = Annotated[str, StringConstraints(min_length=1, max_length=2000), AfterValidator(nonblank)]
+
+
+class ChatMessage(ContractModel):
+    role: Literal["user", "assistant"]
+    content: ChatText
+
+
+class ChatScenario(ContractModel):
+    id: UUID
+    name: str
+    steps: list[dict[str, Any]]
+    comparison_context: KPIParameters
+    as_is_kpi: KPIResult
+    to_be_kpi: KPIResult
+    delta: dict[str, float | None]
+    step_decisions: list[dict[str, Any]]
+    assumptions: list[dict[str, Any]]
+
+
+class ChatRequest(ContractModel):
+    """Chat provider context assembled from persisted records and the client turn."""
+
+    process_id: UUID
+    source_data: dict[str, Any]
+    original_kpi: KPIResult
+    scenario: ChatScenario | None
+    analysis_id: UUID | None
+    analysis: AnalysisResult | None
+    message: ChatText
+    history: list[ChatMessage] = Field(max_length=20)

@@ -46,6 +46,15 @@ class Repository:
     def get_analysis(self, id: UUID) -> AnalysisRecord:
         return self._analysis(self._required(Analysis, id))
 
+    def latest_completed_analysis(self, process_id: UUID) -> AnalysisRecord | None:
+        row = self.session.scalar(
+            select(Analysis)
+            .where(Analysis.process_id == process_id, Analysis.status == "COMPLETED")
+            .order_by(Analysis.completed_at.desc().nulls_last(), Analysis.created_at.desc(), Analysis.id.desc())
+            .limit(1)
+        )
+        return self._analysis(row) if row is not None else None
+
     def add_analysis(self, process_id: UUID) -> AnalysisRecord:
         row = Analysis(process_id=process_id, status="PENDING")
         self.session.add(row)

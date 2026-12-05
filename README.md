@@ -1,27 +1,20 @@
-# AI Process Architect · Backend
+# AI Process Architect
 
-Требуется Docker с Compose v2 либо Python 3.12 и отдельная PostgreSQL.
+Проект для Hack iN Home 2026 × Альфа-Банк. Сервис загружает бизнес-процесс из JSON, анализирует шаги и рассчитывает KPI для сравнения исходного процесса As-Is и сценария To-Be. Учебные данные синтетические.
+
+## Запуск
+
+Из корня репозитория скопируйте `.env.example` в `.env`, если файл ещё отсутствует, и задайте в нём локальный `POSTGRES_PASSWORD`.
 
 ```bash
-test -e .env || cp .env.example .env
-# Задайте локальный POSTGRES_PASSWORD в .env
 docker compose up --build -d --wait
-docker compose logs backend
-python3 scripts/smoke.py http://127.0.0.1:8000
 ```
 
-[Swagger UI](http://127.0.0.1:8000/docs) · [OpenAPI](http://127.0.0.1:8000/openapi.json) · API /api/v1.
-Compose запускает PostgreSQL и backend. Отдельный frontend подключается через `CORS_ORIGINS` (по умолчанию порт 5173).
+Compose запускает Backend и PostgreSQL. API доступен через [Swagger UI](http://127.0.0.1:8000/docs). Для Frontend выделен каталог [frontend/](frontend/), интерфейс пока в разработке.
 
-Для запуска с существующей PostgreSQL установите `DATABASE_URL` с драйвером `postgresql+psycopg` или переменные `POSTGRES_*`.
+## Репозиторий
 
-```bash
-python3.12 -m venv .venv
-. .venv/bin/activate
-pip install -r backend/requirements.txt
-alembic -c backend/alembic.ini upgrade head
-alembic -c backend/alembic.ini check
-uvicorn --app-dir backend app.main:app --host 127.0.0.1 --port 8000
-```
-
-Запускайте один worker для восстановления статусов фоновых задач при старте. По умолчанию используется анализ на правилах. Сменный Python-модуль задаётся через `ANALYSIS_PROVIDER=module:callable`, лимит ожидания через `ANALYSIS_TIMEOUT_SECONDS` (60 секунд).
+- [Backend](backend/README.md) — запуск, конфигурация и smoke-проверка.
+- [Материалы организаторов](datasets/README.md) — схемы, примеры процессов, формулы и критерии приёмки.
+- [OpenAPI](docs/openapi.json) и [диаграммы](diagrams/) — контракт и архитектура проекта.
+- [AGENTS.md](AGENTS.md) — общие правила работы в репозитории.

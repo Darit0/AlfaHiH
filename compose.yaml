@@ -25,6 +25,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       ANALYSIS_PROVIDER: ${ANALYSIS_PROVIDER:-app.ml:analyze}
       ANALYSIS_TIMEOUT_SECONDS: ${ANALYSIS_TIMEOUT_SECONDS:-60}
+      CHAT_PROVIDER: ${CHAT_PROVIDER:-app.infrastructure.chat.rules:chat}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     depends_on:
