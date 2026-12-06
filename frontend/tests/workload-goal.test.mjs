@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { workloadGoal } from '../src/goalMath.ts'
+import { readFileSync } from 'node:fs'
+import { workloadCeiling, workloadGoal } from '../src/goalMath.ts'
 
 function comparison({ rate = 1200, volume = 1000, savedRub = 0, cycleSaved = 0 } = {}) {
   return {
@@ -33,4 +34,15 @@ test('zero hourly cost prevents a positive monetary target, while a zero target 
 
 test('uses effective scenario volume and hourly cost', () => {
   assert.equal(workloadGoal(100000, comparison({ volume: 2000, rate: 2400 })).requiredMinutes, 1.25)
+})
+
+test('P001 ceiling excludes fixed manual work and uses the effective context', () => {
+  const { steps } = JSON.parse(readFileSync(new URL('../../datasets/processes/P001.json', import.meta.url), 'utf8'))
+  const target = 1000000
+  const expected = { minutes: 43, maximumRub: 860000, shortfallRub: 140000, needsHumanReview: true }
+  assert.deepEqual(workloadCeiling(steps, comparison(), target), expected)
+  assert.deepEqual(workloadCeiling(steps, comparison({ savedRub: 60000, cycleSaved: 10 }), target), expected)
+  assert.equal(workloadCeiling(steps, comparison({ volume: 2000 }), target).shortfallRub, 0)
+  assert.equal(workloadCeiling(steps, comparison({ rate: 0 }), target).shortfallRub, target)
+  assert.equal(workloadCeiling(steps, comparison(), 860000).shortfallRub, 0)
 })
