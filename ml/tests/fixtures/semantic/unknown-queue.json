@@ -1,0 +1,31 @@
+{
+  "process_id": "semantic-unknown-queue",
+  "name": "Выдача лабораторной оснастки",
+  "monthly_volume": 120,
+  "hourly_cost_rub": 1000,
+  "steps": [
+    {
+      "step_id": "target",
+      "name": "Выдача лабораторной оснастки",
+      "role": "Аналитик",
+      "action_type": "other",
+      "automation_policy": "allow",
+      "processing_min": 0,
+      "waiting_min": 420,
+      "next_steps": [
+        "close"
+      ],
+      "description": "Оснастка ожидает передачи. Причина задержки неизвестна."
+    },
+    {
+      "step_id": "close",
+      "name": "Завершить обработку",
+      "role": "Специалист",
+      "action_type": "approval",
+      "automation_policy": "manual_only",
+      "processing_min": 2,
+      "waiting_min": 0,
+      "next_steps": []
+    }
+  ]
+}

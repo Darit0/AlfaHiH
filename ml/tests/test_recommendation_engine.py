@@ -4,6 +4,7 @@ import json
 import math
 import unittest
 from copy import deepcopy
+from pathlib import Path
 from uuid import UUID
 
 from app.application.analyses import prepare_request, prepare_result
@@ -157,6 +158,72 @@ class RecommendationEngineAcceptance(unittest.TestCase):
         self.assert_technology("document_analysis", title, "Сканов нет. Поля поступают в таблице.", Technology.RULES_API)
         self.assert_technology("document_analysis", title, "Сканы планируется получать после внедрения.", None)
         self.assert_technology("document_analysis", "Проверка", "Входят таблицы. API недоступен.", Technology.RULES_API)
+
+    def test_semantic_review_fixtures_keep_times_and_control(self):
+        fixtures = Path(__file__).parent / "fixtures" / "semantic"
+        for expected in json.loads((fixtures / "expectations.json").read_text(encoding="utf-8")):
+            with self.subTest(case=expected["input"]):
+                source = json.loads((fixtures / expected["input"]).read_text(encoding="utf-8"))
+                request = request_for(source)
+                result = analyze(request)
+                signal = next(problem for problem in result.problems
+                              if expected["step_id"] in problem.step_ids and problem.type == expected["required_signal"])
+                ops = [op for op in operations(result) if op.step_id == expected["step_id"]]
+                if expected["expect_diagnostic_only"]:
+                    self.assertFalse(ops)
+                else:
+                    [op] = ops
+                    [recommendation] = [item for item in result.recommendations if signal.id in item.problem_ids]
+                    self.assertIn(op.technology, expected["acceptable_technologies"])
+                    self.assertNotIn(op.technology, expected["forbidden_technologies"])
+                    self.assertEqual(op.human_control, recommendation.human_control)
+                    if expected["required_human_control"]:
+                        self.assertIn("до передачи", op.human_control)
+                    self.assertTrue(recommendation.risks)
+                    self.assertTrue(recommendation.limitations)
+                    self.assertFalse(recommendation.assumptions)
+                    self.assertTrue(all(getattr(op, field) is None for field in
+                                        ("processing_min", "processing_factor", "waiting_min", "waiting_factor")))
+                prepared = prepare_result(source, result)
+                self.assertEqual(prepared["rejected_recommendations"], [])
+                self.assertEqual(prepared["preview"]["kpi"], request.kpi.model_dump())
+
+    def test_classification_requires_actual_use_of_text_and_categories(self):
+        text = "Заявители пишут своими словами. Эксперт по смыслу выбирает одну из категорий из справочника."
+        cases = (
+            (text, Technology.LLM_ASSISTANT),
+            (text + " Размеченные примеры пока не собраны.", Technology.LLM_ASSISTANT),
+            (text + " Архив размечен. Отложенная выборка выделена. По каждому классу есть 700 записей.",
+             Technology.CLASSIC_ML),
+            ("Свободный текст сохраняют для связи. Категорию никто не присваивает.", None),
+            ("Если внедрим классификацию, будем выбирать категорию по свободному тексту.", None),
+            ("Код заявки переводят в маршрут по утверждённой таблице соответствий.", Technology.RULES_API),
+            ("Пользователи описывают поломку в произвольной формулировке. Оператор выбирает тематический индекс.",
+             Technology.LLM_ASSISTANT),
+            ("Оператор проставляет рубрику по однозначной карте. Каждому коду соответствует одна рубрика.",
+             Technology.RULES_API),
+        )
+        for description, technology in cases:
+            self.assert_technology("other", "Операция Х", description, technology, policy="human_review")
+        self.assert_technology("other", "Операция Х", text, None, policy="manual_only")
+
+    def test_explicit_image_source_is_distinct_from_absence_and_plans(self):
+        cases = (
+            ("Значения сверяют с фотографиями оригиналов. Электронных полей нет.", Technology.OCR_LLM_HUMAN_REVIEW),
+            ("Бланки не сканируются. Оператор извлекает значения из полученных JPEG.", Technology.OCR_LLM_HUMAN_REVIEW),
+            ("После отказа от фотографий и бумажных сканов сотрудник сверяет реквизиты в JSON.", Technology.RULES_API),
+            ("В следующей версии предложено прикладывать JPEG. Сейчас источник полей уточняют.", None),
+            ("Специалист сверяет вложения, которые могут поступать как сканы либо как CSV.", None),
+            ("Поступают сканы. В другом описании сканы исключены.", None),
+            ("Нет ни сканированных актов, ни фотографий. Оператор сверяет поля в XML.", Technology.RULES_API),
+            ("Фотографии актов остались в архиве закрытого канала. Проверку ведут по отдельным полям реестра.",
+             Technology.RULES_API),
+            ("В обработку поступают кадры HEIC заполненных актов. С них переносят номер.", Technology.OCR_LLM_HUMAN_REVIEW),
+        )
+        for description, technology in cases:
+            self.assert_technology("document_analysis", "Проверка выдачи", description, technology, policy="human_review")
+        self.assert_technology("rule_check", "Сверка параметров", "Реквизиты для сверки поступают в JSON.",
+                               Technology.RULES_API, policy="human_review")
 
     def test_repeated_entry_needs_source_or_evidence_of_stable_ui(self):
         ui = "Каждый раз оператор заполняет ту же форму. Интерфейс стабилен."

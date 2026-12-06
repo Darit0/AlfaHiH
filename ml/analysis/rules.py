@@ -13,6 +13,7 @@ from app.schemas import (
     Technology,
 )
 from ml.analysis.evidence import ACTIVE_MIN, WORKLOAD_REVIEW_HOURS, add_workload_evidence, step_evidence
+from ml.analysis.semantic_pilots import SEMANTIC_PILOTS
 
 ACTIVE_THRESHOLD_MIN = ACTIVE_MIN
 WAITING_THRESHOLD_MIN = 30
@@ -42,6 +43,9 @@ class Option:
 
 
 OPTIONS = {
+    **{key: Option(pilot.technology, "Проверить гипотезу на пилоте.", pilot.measurement,
+                   pilot.prerequisite, pilot.risk, pilot.review_item)
+       for key, pilot in SEMANTIC_PILOTS.items()},
     "data_entry": Option(
         Technology.RULES_API,
         "Если поля поступают в структурированном виде, интеграция может перенести их по фиксированным правилам.",
@@ -191,11 +195,13 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
         risks.append(option.risk)
         rationale.append(option.processing_assumption)
         if step["automation_policy"] == "human_review" or technology in {
+            Technology.CLASSIC_ML,
             Technology.LLM_ASSISTANT,
             Technology.OCR_LLM_HUMAN_REVIEW,
         }:
+            reviewer = basis.reviewer or "Ответственный исполнитель шага"
             human_control = (
-                f"Исполнитель ({step['role']}) проверяет {option.review_item}, "
+                f"{reviewer} проверяет {option.review_item}, "
                 "исправляет расхождения и вручную подтверждает результат до передачи на следующий этап."
             )
     elif step["automation_policy"] == "manual_only":

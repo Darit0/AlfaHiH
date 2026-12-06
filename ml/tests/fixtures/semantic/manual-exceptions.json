@@ -1,0 +1,31 @@
+{
+  "process_id": "semantic-manual-exceptions",
+  "name": "Экспертная проверка обращения",
+  "monthly_volume": 1000,
+  "hourly_cost_rub": 1000,
+  "steps": [
+    {
+      "step_id": "target",
+      "name": "Экспертная проверка обращения",
+      "role": "Аналитик",
+      "action_type": "other",
+      "automation_policy": "manual_only",
+      "processing_min": 38,
+      "waiting_min": 0,
+      "next_steps": [
+        "close"
+      ],
+      "description": "Эксперт читает свободный текст и выбирает категорию исключений. Решение принимает только человек."
+    },
+    {
+      "step_id": "close",
+      "name": "Завершить обработку",
+      "role": "Специалист",
+      "action_type": "approval",
+      "automation_policy": "manual_only",
+      "processing_min": 2,
+      "waiting_min": 0,
+      "next_steps": []
+    }
+  ]
+}

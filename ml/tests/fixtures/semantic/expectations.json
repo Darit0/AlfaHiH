@@ -1,0 +1,96 @@
+[
+  {
+    "input": "text-intents.json",
+    "step_id": "target",
+    "required_signal": "active_time",
+    "acceptable_technologies": [
+      "llm_assistant",
+      "classic_ml"
+    ],
+    "forbidden_technologies": [],
+    "expect_diagnostic_only": false,
+    "required_human_control": true,
+    "expert_check": "Условный пилот классификации; уточнить наличие разметки, сравнить с правилами, сохранить проверку."
+  },
+  {
+    "input": "fixed-codes.json",
+    "step_id": "target",
+    "required_signal": "active_time",
+    "acceptable_technologies": [
+      "rules_api"
+    ],
+    "forbidden_technologies": [
+      "llm_assistant",
+      "classic_ml"
+    ],
+    "expect_diagnostic_only": false,
+    "required_human_control": false,
+    "expert_check": "Фиксированное сопоставление, выделить исключения."
+  },
+  {
+    "input": "structured-no-image.json",
+    "step_id": "target",
+    "required_signal": "active_time",
+    "acceptable_technologies": [
+      "rules_api"
+    ],
+    "forbidden_technologies": [
+      "ocr_llm_human_review"
+    ],
+    "expect_diagnostic_only": false,
+    "required_human_control": true,
+    "expert_check": "Сверка полей, OCR исключён; контроль специалиста."
+  },
+  {
+    "input": "image-confirmed.json",
+    "step_id": "target",
+    "required_signal": "active_time",
+    "acceptable_technologies": [
+      "ocr_llm_human_review"
+    ],
+    "forbidden_technologies": [],
+    "expect_diagnostic_only": false,
+    "required_human_control": true,
+    "expert_check": "Оценить качество изображений и обязательную сверку с оригиналами."
+  },
+  {
+    "input": "mixed-input.json",
+    "step_id": "target",
+    "required_signal": "active_time",
+    "acceptable_technologies": [],
+    "forbidden_technologies": [],
+    "expect_diagnostic_only": true,
+    "required_human_control": false,
+    "expert_check": "Уточнить источник нужных полей; допустима условная развилка без применения."
+  },
+  {
+    "input": "unknown-queue.json",
+    "step_id": "target",
+    "required_signal": "waiting_time",
+    "acceptable_technologies": [],
+    "forbidden_technologies": [],
+    "expect_diagnostic_only": true,
+    "required_human_control": false,
+    "expert_check": "Сигнал ожидания, запрос замеров; не обещать сокращение."
+  },
+  {
+    "input": "manual-exceptions.json",
+    "step_id": "target",
+    "required_signal": "active_time",
+    "acceptable_technologies": [],
+    "forbidden_technologies": [],
+    "expect_diagnostic_only": true,
+    "required_human_control": false,
+    "expert_check": "Нагрузка заметна; автоматизация работы недопустима."
+  },
+  {
+    "input": "sparse-description.json",
+    "step_id": "target",
+    "required_signal": "active_time",
+    "acceptable_technologies": [],
+    "forbidden_technologies": [],
+    "expect_diagnostic_only": true,
+    "required_human_control": false,
+    "expert_check": "Недостаточно информации: уточнить вход, результат и повторяемость."
+  }
+]

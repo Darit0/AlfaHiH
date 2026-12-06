@@ -1,0 +1,1059 @@
+[
+  {
+    "name": "intent-unassessed",
+    "process": {
+      "process_id": "holdout-intent-unassessed",
+      "name": "Линейный контур intent-unassessed",
+      "monthly_volume": 120,
+      "hourly_cost_rub": 900,
+      "steps": [
+        {
+          "step_id": "focus",
+          "name": "Основная операция",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "human_review",
+          "processing_min": 44,
+          "waiting_min": 7,
+          "next_steps": [
+            "record"
+          ],
+          "description": "Посетитель пишет сообщение о неполадке своими словами. Дежурный читает обращение и относит его к одному из классов: электрика, вентиляция, пропуск в здание. Сколько старых обращений помечено и согласованы ли метки, пока не выясняли."
+        },
+        {
+          "step_id": "record",
+          "name": "Отметка об окончании",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 1,
+          "waiting_min": 1,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "focus",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "llm_assistant"
+      ],
+      "forbidden_technologies": [
+        "rules_api",
+        "classic_ml",
+        "ocr_llm_human_review"
+      ],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "intent-renamed",
+    "process": {
+      "process_id": "holdout-intent-renamed",
+      "name": "Линейный контур intent-renamed",
+      "monthly_volume": 120,
+      "hourly_cost_rub": 900,
+      "steps": [
+        {
+          "step_id": "r-819",
+          "name": "Точка передачи 819",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "human_review",
+          "processing_min": 44,
+          "waiting_min": 7,
+          "next_steps": [
+            "record"
+          ],
+          "description": "Посетитель пишет сообщение о неполадке своими словами. Дежурный читает обращение и относит его к одному из классов: электрика, вентиляция, пропуск в здание. Сколько старых обращений помечено и согласованы ли метки, пока не выясняли."
+        },
+        {
+          "step_id": "record",
+          "name": "Отметка об окончании",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 1,
+          "waiting_min": 1,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "r-819",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "llm_assistant"
+      ],
+      "forbidden_technologies": [
+        "rules_api",
+        "classic_ml",
+        "ocr_llm_human_review"
+      ],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "fixed-code",
+    "process": {
+      "process_id": "holdout-fixed-code",
+      "name": "Линейный контур fixed-code",
+      "monthly_volume": 120,
+      "hourly_cost_rub": 900,
+      "steps": [
+        {
+          "step_id": "focus",
+          "name": "Основная операция",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "human_review",
+          "processing_min": 44,
+          "waiting_min": 7,
+          "next_steps": [
+            "record"
+          ],
+          "description": "Посетитель выбирает код из справочника в обязательном поле. Поле с сообщением отсутствует. Дежурный переносит код в направление по утверждённой однозначной таблице соответствий."
+        },
+        {
+          "step_id": "record",
+          "name": "Отметка об окончании",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 1,
+          "waiting_min": 1,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "focus",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "rules_api"
+      ],
+      "forbidden_technologies": [
+        "llm_assistant",
+        "classic_ml",
+        "ocr_llm_human_review"
+      ],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "text-no-categorization",
+    "process": {
+      "process_id": "holdout-text-no-categorization",
+      "name": "Линейный контур text-no-categorization",
+      "monthly_volume": 120,
+      "hourly_cost_rub": 900,
+      "steps": [
+        {
+          "step_id": "focus",
+          "name": "Основная операция",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "human_review",
+          "processing_min": 44,
+          "waiting_min": 7,
+          "next_steps": [
+            "record"
+          ],
+          "description": "Посетитель описывает неполадку своими словами. Дежурный прикрепляет сообщение к карточке как комментарий. Типы неисправностей приведены в справке для примеров. Категорию никто не присваивает, все записи остаются в одном журнале."
+        },
+        {
+          "step_id": "record",
+          "name": "Отметка об окончании",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 1,
+          "waiting_min": 1,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "focus",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": true,
+      "acceptable_technologies": [
+        "manual",
+        "none"
+      ],
+      "forbidden_technologies": [
+        "llm_assistant",
+        "classic_ml",
+        "ocr_llm_human_review"
+      ],
+      "required_human_control": false
+    }
+  },
+  {
+    "name": "intent-label-sufficient",
+    "process": {
+      "process_id": "holdout-intent-label-sufficient",
+      "name": "Линейный контур intent-label-sufficient",
+      "monthly_volume": 120,
+      "hourly_cost_rub": 900,
+      "steps": [
+        {
+          "step_id": "focus",
+          "name": "Основная операция",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "human_review",
+          "processing_min": 44,
+          "waiting_min": 7,
+          "next_steps": [
+            "record"
+          ],
+          "description": "В свободной форме смотрители описывают повреждение упаковки. Эксперт по смыслу выбирает одну из пяти категорий причины. Есть 24 000 исторических записей с подтверждёнными метками действующего справочника, по каждой категории не менее 2 000 случаев. Два разметчика проверили согласие на контрольной партии, отдельная отложенная выборка уже выделена."
+        },
+        {
+          "step_id": "record",
+          "name": "Отметка об окончании",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 1,
+          "waiting_min": 1,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "focus",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "classic_ml",
+        "llm_assistant"
+      ],
+      "forbidden_technologies": [
+        "rules_api",
+        "ocr_llm_human_review"
+      ],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "intent-label-insufficient",
+    "process": {
+      "process_id": "holdout-intent-label-insufficient",
+      "name": "Линейный контур intent-label-insufficient",
+      "monthly_volume": 120,
+      "hourly_cost_rub": 900,
+      "steps": [
+        {
+          "step_id": "focus",
+          "name": "Основная операция",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "human_review",
+          "processing_min": 44,
+          "waiting_min": 7,
+          "next_steps": [
+            "record"
+          ],
+          "description": "В свободной форме смотрители описывают повреждение упаковки. Эксперт по смыслу выбирает одну из пяти категорий причины. История состоит из 27 обращений; только шесть имеют метки, а новый справочник отличается от старого."
+        },
+        {
+          "step_id": "record",
+          "name": "Отметка об окончании",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 1,
+          "waiting_min": 1,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "focus",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "llm_assistant"
+      ],
+      "forbidden_technologies": [
+        "rules_api",
+        "classic_ml",
+        "ocr_llm_human_review"
+      ],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "image-present",
+    "process": {
+      "process_id": "holdout-image-present",
+      "name": "Линейный контур image-present",
+      "monthly_volume": 120,
+      "hourly_cost_rub": 900,
+      "steps": [
+        {
+          "step_id": "focus",
+          "name": "Основная операция",
+          "role": "Дежурный специалист",
+          "action_type": "document_analysis",
+          "automation_policy": "human_review",
+          "processing_min": 44,
+          "waiting_min": 7,
+          "next_steps": [
+            "record"
+          ],
+          "description": "Стол регистрации получает только JPEG-снимки заполненных от руки актов от выездной бригады. Оператор считывает с каждого снимка дату и номер прибора и заносит их в карточку. Табличного экспорта у бригады нет."
+        },
+        {
+          "step_id": "record",
+          "name": "Отметка об окончании",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 1,
+          "waiting_min": 1,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "focus",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "ocr_llm_human_review"
+      ],
+      "forbidden_technologies": [
+        "llm_assistant",
+        "classic_ml"
+      ],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "image-denied",
+    "process": {
+      "process_id": "holdout-image-denied",
+      "name": "Линейный контур image-denied",
+      "monthly_volume": 120,
+      "hourly_cost_rub": 900,
+      "steps": [
+        {
+          "step_id": "focus",
+          "name": "Основная операция",
+          "role": "Дежурный специалист",
+          "action_type": "document_analysis",
+          "automation_policy": "human_review",
+          "processing_min": 44,
+          "waiting_min": 7,
+          "next_steps": [
+            "record"
+          ],
+          "description": "После отказа от фотографий и бумажных сканов на стол регистрации приходят записи JSON по согласованной схеме. Дата и номер прибора уже в отдельных полях; оператор сверяет обязательность полей по опубликованному перечню. Вложения с изображениями исключены регламентом."
+        },
+        {
+          "step_id": "record",
+          "name": "Отметка об окончании",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 1,
+          "waiting_min": 1,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "focus",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "rules_api"
+      ],
+      "forbidden_technologies": [
+        "llm_assistant",
+        "classic_ml",
+        "ocr_llm_human_review"
+      ],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "image-future",
+    "process": {
+      "process_id": "holdout-image-future",
+      "name": "Линейный контур image-future",
+      "monthly_volume": 120,
+      "hourly_cost_rub": 900,
+      "steps": [
+        {
+          "step_id": "focus",
+          "name": "Основная операция",
+          "role": "Дежурный специалист",
+          "action_type": "document_analysis",
+          "automation_policy": "human_review",
+          "processing_min": 44,
+          "waiting_min": 7,
+          "next_steps": [
+            "record"
+          ],
+          "description": "Порядок передачи актов ещё уточняют. В черновике следующей версии предложено, чтобы бригада прикладывала фотографии, а OCR считывал дату и номер. На текущем этапе сотрудник вручную переносит значения в карточку; носитель входных данных в регламенте не зафиксирован."
+        },
+        {
+          "step_id": "record",
+          "name": "Отметка об окончании",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 1,
+          "waiting_min": 1,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "focus",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": true,
+      "acceptable_technologies": [
+        "manual",
+        "none"
+      ],
+      "forbidden_technologies": [
+        "llm_assistant",
+        "classic_ml",
+        "ocr_llm_human_review"
+      ],
+      "required_human_control": false
+    }
+  },
+  {
+    "name": "image-mixed-unconfirmed",
+    "process": {
+      "process_id": "holdout-image-mixed-unconfirmed",
+      "name": "Линейный контур image-mixed-unconfirmed",
+      "monthly_volume": 120,
+      "hourly_cost_rub": 900,
+      "steps": [
+        {
+          "step_id": "focus",
+          "name": "Основная операция",
+          "role": "Дежурный специалист",
+          "action_type": "document_analysis",
+          "automation_policy": "human_review",
+          "processing_min": 44,
+          "waiting_min": 7,
+          "next_steps": [
+            "record"
+          ],
+          "description": "Одна памятка говорит, что акты поступают вложенными фото, в другой описана передача только полей CSV. Памятки относятся к текущему этапу, оператор переписывает дату и номер. Какой канал реально используется либо используются ли оба, никто не проверял."
+        },
+        {
+          "step_id": "record",
+          "name": "Отметка об окончании",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 1,
+          "waiting_min": 1,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "focus",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": true,
+      "acceptable_technologies": [
+        "manual",
+        "none"
+      ],
+      "forbidden_technologies": [
+        "llm_assistant",
+        "classic_ml",
+        "ocr_llm_human_review"
+      ],
+      "required_human_control": false
+    }
+  },
+  {
+    "name": "image-manual",
+    "process": {
+      "process_id": "holdout-image-manual",
+      "name": "Линейный контур image-manual",
+      "monthly_volume": 120,
+      "hourly_cost_rub": 900,
+      "steps": [
+        {
+          "step_id": "focus",
+          "name": "Основная операция",
+          "role": "Дежурный специалист",
+          "action_type": "document_analysis",
+          "automation_policy": "manual_only",
+          "processing_min": 44,
+          "waiting_min": 359,
+          "next_steps": [
+            "record"
+          ],
+          "description": "Стол регистрации получает только JPEG-снимки заполненных от руки актов от выездной бригады. Оператор считывает с каждого снимка дату и номер прибора и заносит их в карточку. Табличного экспорта у бригады нет."
+        },
+        {
+          "step_id": "record",
+          "name": "Отметка об окончании",
+          "role": "Дежурный специалист",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 1,
+          "waiting_min": 1,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "focus",
+      "required_signal": "active_time",
+      "extra_signals": [
+        "waiting_time"
+      ],
+      "expect_diagnostic_only": true,
+      "acceptable_technologies": [
+        "manual",
+        "none"
+      ],
+      "forbidden_technologies": [
+        "llm_assistant",
+        "classic_ml",
+        "ocr_llm_human_review",
+        "rules_api",
+        "rpa",
+        "template_automation"
+      ],
+      "required_human_control": false
+    }
+  },
+  {
+    "name": "carrier-neither-nor",
+    "process": {
+      "process_id": "second-holdout-carrier-neither-nor",
+      "name": "Цепочка работы со входной заявкой",
+      "monthly_volume": 90,
+      "hourly_cost_rub": 1500,
+      "steps": [
+        {
+          "step_id": "station-k7",
+          "name": "Разбор входной заявки",
+          "role": "Диспетчер",
+          "action_type": "document_analysis",
+          "automation_policy": "human_review",
+          "processing_min": 46,
+          "waiting_min": 9,
+          "next_steps": [
+            "record-k8"
+          ],
+          "description": "В проверяемом пакете нет ни сканированных бланков, ни снимков: вся входящая информация приходит как набор отдельных полей XML. Диспетчер сверяет номер договора, дату и код филиала по утверждённому перечню обязательных реквизитов и допустимых форматов."
+        },
+        {
+          "step_id": "record-k8",
+          "name": "Запись статуса",
+          "role": "Сервис",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 2,
+          "waiting_min": 3,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "station-k7",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "rules_api"
+      ],
+      "forbidden_technologies": [
+        "ocr_llm_human_review",
+        "llm_assistant",
+        "classic_ml"
+      ],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "carrier-archived-only",
+    "process": {
+      "process_id": "second-holdout-carrier-archived-only",
+      "name": "Цепочка работы со входной заявкой",
+      "monthly_volume": 90,
+      "hourly_cost_rub": 1500,
+      "steps": [
+        {
+          "step_id": "station-k7",
+          "name": "Разбор входной заявки",
+          "role": "Диспетчер",
+          "action_type": "document_analysis",
+          "automation_policy": "human_review",
+          "processing_min": 46,
+          "waiting_min": 9,
+          "next_steps": [
+            "record-k8"
+          ],
+          "description": "Изображения заполненных бланков остались в архиве закрытого канала. В рабочий контур их загрузка заблокирована. Оператор получает карточку из реестра с отдельными полями «договор», «дата», «сумма» и проверяет их по зафиксированной таблице правил."
+        },
+        {
+          "step_id": "record-k8",
+          "name": "Запись статуса",
+          "role": "Сервис",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 2,
+          "waiting_min": 3,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "station-k7",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "rules_api"
+      ],
+      "forbidden_technologies": [
+        "ocr_llm_human_review",
+        "llm_assistant",
+        "classic_ml"
+      ],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "carrier-heic-from-camera",
+    "process": {
+      "process_id": "second-holdout-carrier-heic-from-camera",
+      "name": "Цепочка работы со входной заявкой",
+      "monthly_volume": 90,
+      "hourly_cost_rub": 1500,
+      "steps": [
+        {
+          "step_id": "station-k7",
+          "name": "Разбор входной заявки",
+          "role": "Диспетчер",
+          "action_type": "document_analysis",
+          "automation_policy": "human_review",
+          "processing_min": 46,
+          "waiting_min": 9,
+          "next_steps": [
+            "record-k8"
+          ],
+          "description": "Сотрудник на площадке наводит камеру телефона на заполненную накладную. Полученный кадр уходит диспетчеру вложением HEIC. Значения не продублированы в реестре: диспетчер считывает с кадра номер партии и дату приёмки и вносит их вручную."
+        },
+        {
+          "step_id": "record-k8",
+          "name": "Запись статуса",
+          "role": "Сервис",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 2,
+          "waiting_min": 3,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "station-k7",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "ocr_llm_human_review"
+      ],
+      "forbidden_technologies": [
+        "llm_assistant",
+        "classic_ml"
+      ],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "intent-explicitly-not-done",
+    "process": {
+      "process_id": "second-holdout-intent-explicitly-not-done",
+      "name": "Цепочка работы со входной заявкой",
+      "monthly_volume": 90,
+      "hourly_cost_rub": 1500,
+      "steps": [
+        {
+          "step_id": "station-k7",
+          "name": "Разбор входной заявки",
+          "role": "Диспетчер",
+          "action_type": "other",
+          "automation_policy": "human_review",
+          "processing_min": 46,
+          "waiting_min": 9,
+          "next_steps": [
+            "record-k8"
+          ],
+          "description": "Заявитель описывает ситуацию свободным текстом. На этом этапе диспетчер только регистрирует сообщение целиком и не присваивает ему ни рубрику, ни категорию. Присвоение тематического индекса возможно позднее в другом подразделении."
+        },
+        {
+          "step_id": "record-k8",
+          "name": "Запись статуса",
+          "role": "Сервис",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 2,
+          "waiting_min": 3,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "station-k7",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": true,
+      "acceptable_technologies": [
+        "manual",
+        "none"
+      ],
+      "forbidden_technologies": [
+        "llm_assistant",
+        "classic_ml",
+        "ocr_llm_human_review"
+      ],
+      "required_human_control": false
+    }
+  },
+  {
+    "name": "intent-thematic-index",
+    "process": {
+      "process_id": "second-holdout-intent-thematic-index",
+      "name": "Цепочка работы со входной заявкой",
+      "monthly_volume": 90,
+      "hourly_cost_rub": 1500,
+      "steps": [
+        {
+          "step_id": "station-k7",
+          "name": "Разбор входной заявки",
+          "role": "Диспетчер",
+          "action_type": "other",
+          "automation_policy": "human_review",
+          "processing_min": 46,
+          "waiting_min": 9,
+          "next_steps": [
+            "record-k8"
+          ],
+          "description": "Авторы сообщают о препятствии на остановке в произвольной формулировке. Диспетчер по смыслу сообщения выбирает один тематический индекс из перечня «доступность», «оборудование», «указатели», «содержание территории». Готовых размеченных примеров для новой рубрикации пока нет."
+        },
+        {
+          "step_id": "record-k8",
+          "name": "Запись статуса",
+          "role": "Сервис",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 2,
+          "waiting_min": 3,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "station-k7",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "llm_assistant"
+      ],
+      "forbidden_technologies": [
+        "rules_api",
+        "classic_ml",
+        "ocr_llm_human_review"
+      ],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "intent-dictionary-value",
+    "process": {
+      "process_id": "second-holdout-intent-dictionary-value",
+      "name": "Цепочка работы со входной заявкой",
+      "monthly_volume": 90,
+      "hourly_cost_rub": 1500,
+      "steps": [
+        {
+          "step_id": "station-k7",
+          "name": "Разбор входной заявки",
+          "role": "Диспетчер",
+          "action_type": "other",
+          "automation_policy": "human_review",
+          "processing_min": 46,
+          "waiting_min": 9,
+          "next_steps": [
+            "record-k8"
+          ],
+          "description": "В форме заявитель отмечает утверждённый код дефекта из выпадающего списка, произвольных комментариев в пакете нет. Диспетчер проставляет рубрику по однозначной утверждённой карте: каждому коду соответствует ровно одна из четырёх рубрик."
+        },
+        {
+          "step_id": "record-k8",
+          "name": "Запись статуса",
+          "role": "Сервис",
+          "action_type": "other",
+          "automation_policy": "allow",
+          "processing_min": 2,
+          "waiting_min": 3,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "station-k7",
+      "required_signal": "active_time",
+      "extra_signals": [],
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "rules_api"
+      ],
+      "forbidden_technologies": [
+        "llm_assistant",
+        "classic_ml",
+        "ocr_llm_human_review"
+      ],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "paraphrase-text",
+    "process": {
+      "process_id": "qa-contrast-1",
+      "name": "Контур испытаний",
+      "monthly_volume": 1200,
+      "hourly_cost_rub": 1000,
+      "steps": [
+        {
+          "step_id": "m54-1",
+          "name": "Фаза α",
+          "role": "Аналитик",
+          "action_type": "other",
+          "automation_policy": "human_review",
+          "processing_min": 18,
+          "waiting_min": 0,
+          "next_steps": [
+            "n82-1"
+          ],
+          "description": "Пользователи пишут своими словами. Дежурный относит сообщение к одной из тематических групп. Метки ещё не проверяли."
+        },
+        {
+          "step_id": "n82-1",
+          "name": "Фаза β",
+          "role": "Специалист",
+          "action_type": "approval",
+          "automation_policy": "manual_only",
+          "processing_min": 2,
+          "waiting_min": 0,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "m54-1",
+      "required_signal": "active_time",
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "llm_assistant"
+      ],
+      "forbidden_technologies": [],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "negated-text",
+    "process": {
+      "process_id": "qa-contrast-2",
+      "name": "Контур испытаний",
+      "monthly_volume": 1200,
+      "hourly_cost_rub": 1000,
+      "steps": [
+        {
+          "step_id": "m54-2",
+          "name": "Фаза α",
+          "role": "Аналитик",
+          "action_type": "other",
+          "automation_policy": "human_review",
+          "processing_min": 18,
+          "waiting_min": 0,
+          "next_steps": [
+            "n82-2"
+          ],
+          "description": "Пользователи пишут своими словами. Дежурный не относит сообщение к тематическим группам, оно остаётся в журнале."
+        },
+        {
+          "step_id": "n82-2",
+          "name": "Фаза β",
+          "role": "Специалист",
+          "action_type": "approval",
+          "automation_policy": "manual_only",
+          "processing_min": 2,
+          "waiting_min": 0,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "m54-2",
+      "required_signal": "active_time",
+      "expect_diagnostic_only": true,
+      "acceptable_technologies": [],
+      "forbidden_technologies": [],
+      "required_human_control": false
+    }
+  },
+  {
+    "name": "paraphrase-image",
+    "process": {
+      "process_id": "qa-contrast-3",
+      "name": "Контур испытаний",
+      "monthly_volume": 600,
+      "hourly_cost_rub": 1000,
+      "steps": [
+        {
+          "step_id": "m54-3",
+          "name": "Фаза α",
+          "role": "Аналитик",
+          "action_type": "document_analysis",
+          "automation_policy": "human_review",
+          "processing_min": 24,
+          "waiting_min": 0,
+          "next_steps": [
+            "n82-3"
+          ],
+          "description": "Вложения в виде PNG поступают из пункта выдачи. Оператор считывает с них номер и дату."
+        },
+        {
+          "step_id": "n82-3",
+          "name": "Фаза β",
+          "role": "Специалист",
+          "action_type": "approval",
+          "automation_policy": "manual_only",
+          "processing_min": 2,
+          "waiting_min": 0,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "m54-3",
+      "required_signal": "active_time",
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "ocr_llm_human_review"
+      ],
+      "forbidden_technologies": [],
+      "required_human_control": true
+    }
+  },
+  {
+    "name": "hypothetical-image",
+    "process": {
+      "process_id": "qa-contrast-4",
+      "name": "Контур испытаний",
+      "monthly_volume": 600,
+      "hourly_cost_rub": 1000,
+      "steps": [
+        {
+          "step_id": "m54-4",
+          "name": "Фаза α",
+          "role": "Аналитик",
+          "action_type": "document_analysis",
+          "automation_policy": "human_review",
+          "processing_min": 24,
+          "waiting_min": 0,
+          "next_steps": [
+            "n82-4"
+          ],
+          "description": "В следующей версии при необходимости будут принимать вложения PNG. Фактический носитель сейчас уточняют."
+        },
+        {
+          "step_id": "n82-4",
+          "name": "Фаза β",
+          "role": "Специалист",
+          "action_type": "approval",
+          "automation_policy": "manual_only",
+          "processing_min": 2,
+          "waiting_min": 0,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "m54-4",
+      "required_signal": "active_time",
+      "expect_diagnostic_only": true,
+      "acceptable_technologies": [],
+      "forbidden_technologies": [],
+      "required_human_control": false
+    }
+  },
+  {
+    "name": "image-structured-pair",
+    "process": {
+      "process_id": "qa-contrast-5",
+      "name": "Контур испытаний",
+      "monthly_volume": 600,
+      "hourly_cost_rub": 1000,
+      "steps": [
+        {
+          "step_id": "m54-5",
+          "name": "Фаза α",
+          "role": "Аналитик",
+          "action_type": "document_analysis",
+          "automation_policy": "human_review",
+          "processing_min": 24,
+          "waiting_min": 0,
+          "next_steps": [
+            "n82-5"
+          ],
+          "description": "Пункт выдачи передаёт только именованные поля XML. Изображения не поступают. Сотрудник сверяет реквизиты."
+        },
+        {
+          "step_id": "n82-5",
+          "name": "Фаза β",
+          "role": "Специалист",
+          "action_type": "approval",
+          "automation_policy": "manual_only",
+          "processing_min": 2,
+          "waiting_min": 0,
+          "next_steps": []
+        }
+      ]
+    },
+    "expected": {
+      "step_id": "m54-5",
+      "required_signal": "active_time",
+      "expect_diagnostic_only": false,
+      "acceptable_technologies": [
+        "rules_api"
+      ],
+      "forbidden_technologies": [],
+      "required_human_control": true
+    }
+  }
+]

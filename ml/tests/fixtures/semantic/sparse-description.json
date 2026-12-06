@@ -1,0 +1,31 @@
+{
+  "process_id": "semantic-sparse-description",
+  "name": "Обработка сообщения",
+  "monthly_volume": 800,
+  "hourly_cost_rub": 1000,
+  "steps": [
+    {
+      "step_id": "target",
+      "name": "Обработка сообщения",
+      "role": "Аналитик",
+      "action_type": "other",
+      "automation_policy": "allow",
+      "processing_min": 22,
+      "waiting_min": 0,
+      "next_steps": [
+        "close"
+      ],
+      "description": ""
+    },
+    {
+      "step_id": "close",
+      "name": "Завершить обработку",
+      "role": "Специалист",
+      "action_type": "approval",
+      "automation_policy": "manual_only",
+      "processing_min": 2,
+      "waiting_min": 0,
+      "next_steps": []
+    }
+  ]
+}

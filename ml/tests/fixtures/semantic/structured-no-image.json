@@ -1,0 +1,31 @@
+{
+  "process_id": "semantic-structured-no-image",
+  "name": "Сверка заявок",
+  "monthly_volume": 600,
+  "hourly_cost_rub": 1000,
+  "steps": [
+    {
+      "step_id": "target",
+      "name": "Сверка заявок",
+      "role": "Аналитик",
+      "action_type": "document_analysis",
+      "automation_policy": "human_review",
+      "processing_min": 24,
+      "waiting_min": 0,
+      "next_steps": [
+        "close"
+      ],
+      "description": "Бумажные оригиналы не сканируются. Все поля сотрудник сверяет в структурированной таблице."
+    },
+    {
+      "step_id": "close",
+      "name": "Завершить обработку",
+      "role": "Специалист",
+      "action_type": "approval",
+      "automation_policy": "manual_only",
+      "processing_min": 2,
+      "waiting_min": 0,
+      "next_steps": []
+    }
+  ]
+}

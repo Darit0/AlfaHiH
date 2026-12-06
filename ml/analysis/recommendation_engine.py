@@ -1,12 +1,12 @@
 """Expert recommendations for the validated linear As-Is supplied by Backend."""
 
-from dataclasses import dataclass
 from typing import Any
 
 from app.schemas import (
     AnalysisRequest, AnalysisResult, GraphPatch, PatchOperation, Problem, Recommendation, Technology,
 )
 from ml.analysis.evidence import ACTIVE_MIN, WORKLOAD_REVIEW_HOURS, add_workload_evidence, step_evidence
+from ml.analysis.semantic_pilots import Pilot, SEMANTIC_PILOTS
 
 ACTIVE_SHARE = 0.15
 WAITING_MIN = 30
@@ -35,17 +35,8 @@ CRITERIA = {
 }
 
 
-@dataclass(frozen=True)
-class Pilot:
-    technology: Technology
-    prerequisite: str
-    risk: str
-    review_item: str
-    measurement: str
-    probabilistic: bool = False
-
-
 PILOTS = {
+    **SEMANTIC_PILOTS,
     "data_entry": Pilot(
         Technology.RULES_API,
         "Подтвердить структурированный источник, соответствие полей и доступ к API. "
@@ -71,9 +62,9 @@ PILOTS = {
     ),
     "document_analysis": Pilot(
         Technology.OCR_LLM_HUMAN_REVIEW,
-        "Проверить читаемость, формат и допустимость обработки. При наличии структурированных полей "
-        "проверить обычный парсер и правила. Ручная сверка остаётся для каждого документа.",
-        "Извлечение может пропустить документ, поле или исказить значение.",
+        "Проверить читаемость и допустимость обработки. Начать с OCR и извлечения полей по правилам. "
+        "При переменном макете сравнить с извлечением на модели. Нечитаемые документы переводить на ручной ввод.",
+        "Плохой снимок, рукописный текст или смена макета могут привести к пропуску поля или неверному значению.",
         "извлечённые поля и комплектность по оригиналам",
         "Замерить извлечение и сверку на размеченных документах, включая время исправления ошибок.",
         probabilistic=True,
@@ -170,8 +161,9 @@ def recommend(step: dict[str, Any], active: Problem, position: int) -> tuple[Ran
     )
     control = {}
     if policy == "human_review" or pilot.probabilistic:
+        reviewer = basis.reviewer or "Ответственный исполнитель шага"
         control["human_control"] = (
-            f"Ответственный исполнитель шага сверяет {pilot.review_item}, "
+            f"{reviewer} сверяет {pilot.review_item}, "
             "исправляет расхождения и вручную подтверждает результат до передачи."
         )
     operation = PatchOperation(op="update_step", step_id=step["step_id"], technology=pilot.technology,

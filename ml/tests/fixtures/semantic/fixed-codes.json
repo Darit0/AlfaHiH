@@ -1,0 +1,31 @@
+{
+  "process_id": "semantic-fixed-codes",
+  "name": "Распределение кодов",
+  "monthly_volume": 1200,
+  "hourly_cost_rub": 1000,
+  "steps": [
+    {
+      "step_id": "target",
+      "name": "Распределение кодов",
+      "role": "Аналитик",
+      "action_type": "rule_check",
+      "automation_policy": "allow",
+      "processing_min": 18,
+      "waiting_min": 0,
+      "next_steps": [
+        "close"
+      ],
+      "description": "Категория определяется по справочнику и фиксированным правилам сопоставления числового кода."
+    },
+    {
+      "step_id": "close",
+      "name": "Завершить обработку",
+      "role": "Специалист",
+      "action_type": "approval",
+      "automation_policy": "manual_only",
+      "processing_min": 2,
+      "waiting_min": 0,
+      "next_steps": []
+    }
+  ]
+}
