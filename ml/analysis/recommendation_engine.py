@@ -6,7 +6,7 @@ from typing import Any
 from app.schemas import (
     AnalysisRequest, AnalysisResult, GraphPatch, PatchOperation, Problem, Recommendation, Technology,
 )
-from ml.analysis.evidence import ACTIVE_MIN, WORKLOAD_REVIEW_HOURS, add_workload_evidence, document_evidence
+from ml.analysis.evidence import ACTIVE_MIN, WORKLOAD_REVIEW_HOURS, add_workload_evidence, step_evidence
 
 ACTIVE_SHARE = 0.15
 WAITING_MIN = 30
@@ -23,9 +23,9 @@ CRITERIA = {
     "method": "Для сигнала времени нужны оба порога: минуты на заявку и доля в сумме по своей категории. "
               "Доля цикла приводится для контекста. Нулевой итог даёт долю 0. Частота ошибок считается отдельно.",
     "ranking": "После проверки политики и допустимой операции сортируем по убыванию доли активного времени, "
-               "применимости и качества основания, затем по возрастанию риска и позиции в исходной цепочке.",
+               "применимости, затем по возрастанию риска и позиции в исходной цепочке.",
     "scales": "Применимость: 2 — детерминированная задача, 1 — вероятностный помощник под контролем. "
-              "Основание: 2 — в описании найден признак из справочника, 1 — есть только тип действия. "
+              "Для выбора технологии нужен подтверждающий признак в названии или описании шага. "
               "Риск: 1 — сбой детерминированного правила или передачи, 2 — также смысловые ошибки модели. "
               "Это экспертный приоритет, вероятности и затраты внедрения не оцениваются.",
     "effect": "Рекомендации описывают пилот с исходными временами. Минуты и коэффициенты требуют замера "
@@ -38,7 +38,6 @@ CRITERIA = {
 @dataclass(frozen=True)
 class Pilot:
     technology: Technology
-    markers: tuple[str, ...]
     prerequisite: str
     risk: str
     review_item: str
@@ -48,7 +47,7 @@ class Pilot:
 
 PILOTS = {
     "data_entry": Pilot(
-        Technology.RULES_API, ("структурир", "стандартн", "structured", "schema"),
+        Technology.RULES_API,
         "Подтвердить структурированный источник, соответствие полей и доступ к API. "
         "Ручной ввод оставить для исключений; RPA рассматривать при отсутствии API и стабильном интерфейсе.",
         "Смена формата может записать значение в неверное поле.",
@@ -56,7 +55,7 @@ PILOTS = {
         "Сравнить время ручного ввода с интеграцией, включая исправления и исключения.",
     ),
     "data_lookup": Pilot(
-        Technology.RULES_API, ("регулярн", "выгруз", "повтор", "api", "recurr", "export"),
+        Technology.RULES_API,
         "Проверить источники, соответствие ключей и доступ к API. "
         "Ручная выгрузка остаётся резервом; RPA требует устойчивого интерфейса и проверок полноты.",
         "Неполная или устаревшая выгрузка исказит результат.",
@@ -64,14 +63,14 @@ PILOTS = {
         "Сравнить время ручной и интеграционной выгрузки с проверкой полноты.",
     ),
     "rule_check": Pilot(
-        Technology.RULES_API, ("фиксирован", "заданн", "детерминир", "fixed", "rule"),
+        Technology.RULES_API,
         "Формализовать условия сверки и контрольные примеры. Передавать исключения сотруднику.",
         "Неполный набор правил пропустит часть расхождений.",
         "расхождения по контрольным примерам и актуальность правил",
         "Сопоставить результаты с ручной сверкой и замерить разбор исключений.",
     ),
     "document_analysis": Pilot(
-        Technology.OCR_LLM_HUMAN_REVIEW, ("скан", "pdf", "извлеч", "scan", "extract"),
+        Technology.OCR_LLM_HUMAN_REVIEW,
         "Проверить читаемость, формат и допустимость обработки. При наличии структурированных полей "
         "проверить обычный парсер и правила. Ручная сверка остаётся для каждого документа.",
         "Извлечение может пропустить документ, поле или исказить значение.",
@@ -80,15 +79,29 @@ PILOTS = {
         probabilistic=True,
     ),
     "notification": Pilot(
-        Technology.TEMPLATE_AUTOMATION, ("шаблон", "стандартиз", "однотип", "template", "standard"),
+        Technology.TEMPLATE_AUTOMATION,
         "Подтвердить шаблон, правила подстановки, разрешённых адресатов и обработку сбоев. "
         "Нестандартные сообщения составлять вручную.",
         "Ошибочная подстановка может передать неверные сведения или выбрать неверного адресата.",
         "текст, подставленные поля и адресата",
         "Замерить подготовку и проверку типового сообщения с шаблоном и вручную.",
     ),
+    "report_template": Pilot(
+        Technology.TEMPLATE_AUTOMATION,
+        "Согласовать шаблон, сопоставить поля с вычисленными показателями и проверить итоговый отчёт.",
+        "Изменение макета может привести к подстановке значения в неверное поле.",
+        "значения полей по исходным показателям",
+        "Сравнить время заполнения и проверки отчёта при согласованном макете.",
+    ),
+    "rpa": Pilot(
+        Technology.RPA,
+        "Проверить стабильность экранов, разрешения на роботизацию и ручной маршрут для исключений.",
+        "Изменение интерфейса может нарушить заполнение формы.",
+        "заполненные поля по первичному источнику и ошибки экранного ввода",
+        "Замерить повторяющийся экранный ввод и разбор исключений на пилоте.",
+    ),
     "reporting": Pilot(
-        Technology.LLM_ASSISTANT, ("текст", "комментар", "нарратив", "narrative", "comment", "draft"),
+        Technology.LLM_ASSISTANT,
         "Для вариативного текста подать проверенные показатели для черновика. "
         "Для фиксированного формата проверить шаблон, экспертные выводы оставить аналитику.",
         "Черновик может исказить цифры или выдумать причины отклонений.",
@@ -137,35 +150,22 @@ def diagnose(step: dict[str, Any], active_total: float, waiting_total: float) ->
     return problems
 
 
-Rank = tuple[float, int, int, int, int]
+Rank = tuple[float, int, int, int]
 
 
 def recommend(step: dict[str, Any], active: Problem, position: int) -> tuple[Rank, Recommendation] | None:
     policy = step["automation_policy"]
-    pilot = PILOTS.get(step["action_type"])
-    if policy == "manual_only" or pilot is None or step["role"].strip().casefold() in {"сервис", "service"}:
+    if policy == "manual_only" or step["role"].strip().casefold() in {"сервис", "service"}:
         return None
-
-    description = step.get("description", "").casefold()
-    has_marker = any(term in description for term in pilot.markers)
-    basis_text = "описание содержит подходящий признак" if has_marker else "основание ограничено типом действия"
-    if step["action_type"] == "document_analysis":
-        evidence = document_evidence(description)
-        if evidence.technology is None:
-            return None
-        if evidence.technology == Technology.RULES_API:
-            pilot = PILOTS["rule_check"]
-        has_marker = True
-        basis_text = evidence.explanation
-    if pilot.probabilistic and not has_marker:
+    basis = step_evidence(step)
+    if basis is None or basis.option is None:
         return None
-
+    pilot = PILOTS[basis.option]
     applicability, risk = (1, 2) if pilot.probabilistic else (2, 1)
-    basis = 2 if has_marker else 1
     share = active.evidence["share"]
     reasoning = (
         f"Условный пилот для шага типа {step['action_type']}. "
-        f"Доля работы {share:.1%}, применимость {applicability}, основание {basis} ({basis_text}), риск {risk}. "
+        f"Доля работы {share:.1%}, применимость {applicability}, риск {risk}. {basis.explanation} "
         f"{pilot.prerequisite} {pilot.measurement} Для сравнения используются исходные времена."
     )
     control = {}
@@ -181,7 +181,7 @@ def recommend(step: dict[str, Any], active: Problem, position: int) -> tuple[Ran
         reasoning=reasoning, risks=[pilot.risk], limitations=[pilot.prerequisite], assumptions=[],
         proposed_changes=GraphPatch(operations=[operation]), **control,
     )
-    return (-share, -applicability, -basis, risk, position), recommendation
+    return (-share, -applicability, risk, position), recommendation
 
 
 def analyze(request: AnalysisRequest) -> AnalysisResult:

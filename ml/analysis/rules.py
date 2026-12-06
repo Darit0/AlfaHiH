@@ -12,7 +12,7 @@ from app.schemas import (
     Recommendation,
     Technology,
 )
-from ml.analysis.evidence import ACTIVE_MIN, WORKLOAD_REVIEW_HOURS, add_workload_evidence, document_evidence
+from ml.analysis.evidence import ACTIVE_MIN, WORKLOAD_REVIEW_HOURS, add_workload_evidence, step_evidence
 
 ACTIVE_THRESHOLD_MIN = ACTIVE_MIN
 WAITING_THRESHOLD_MIN = 30
@@ -73,6 +73,22 @@ OPTIONS = {
         "Пилот зависит от качества документов и доступности эталона для оценки извлечения.",
         "Извлечение может пропустить поля или исказить значения.",
         "извлечённые поля и комплектность по исходным документам",
+    ),
+    "report_template": Option(
+        Technology.TEMPLATE_AUTOMATION,
+        "Подставлять проверенные значения в утверждённую форму отчёта.",
+        "В пилоте замерить заполнение формы и проверку итогов.",
+        "Нужны стабильный формат и согласованное соответствие полей источникам.",
+        "Изменение макета отчёта может сместить значения полей.",
+        "подстановку полей и итоговые значения по источнику",
+    ),
+    "rpa": Option(
+        Technology.RPA,
+        "Проверить повторение однотипного ввода роботом через экранную форму.",
+        "Сравнить ручной ввод с работой робота, включая обработку исключений.",
+        "Нужны стабильная форма, разрешение на роботизацию и ручной маршрут для исключений.",
+        "После обновления экрана робот может заполнить неверное поле.",
+        "заполненные поля по источнику и ошибки экранного ввода",
     ),
     "reporting": Option(
         Technology.LLM_ASSISTANT,
@@ -144,29 +160,13 @@ def get_signals(step: dict[str, Any], volume: int) -> list[Problem]:
     return problems
 
 
-def select_option(step: dict[str, Any], signals: dict[str, Problem]) -> Option | None:
-    if (
-        "active_time" not in signals
-        or step["automation_policy"] == "manual_only"
-        or step["role"].strip().casefold() in {"сервис", "service"}
-    ):
-        return None
-    if step["action_type"] == "document_analysis":
-        evidence = document_evidence(step.get("description", ""))
-        if evidence.technology == Technology.RULES_API:
-            return OPTIONS["rule_check"]
-        if evidence.technology is None:
-            return None
-    if step["action_type"] == "reporting":
-        context = f"{step['name']} {step.get('description', '')}".casefold()
-        if not any(term in context for term in ("текст", "комментар", "comment", "narrative")):
-            return None
-    return OPTIONS.get(step["action_type"])
-
-
 def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | None:
     signals = {problem.type: problem for problem in problems}
-    option = select_option(step, signals)
+    basis = step_evidence(step)
+    option = None
+    if ("active_time" in signals and basis and basis.option and step["automation_policy"] != "manual_only"
+            and step["role"].strip().casefold() not in {"сервис", "service"}):
+        option = OPTIONS[basis.option]
     queue_hypothesis = "waiting_time" in signals
     if option is None and not queue_hypothesis:
         return None
@@ -184,8 +184,7 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
         active = signals["active_time"].evidence
         rationale.append(f"Шаг занимает {active['processing_min']:g} мин на заявку "
                          f"при объёме {active['monthly_volume']:g} в месяц.")
-        if step["action_type"] == "document_analysis":
-            rationale.append(document_evidence(step.get("description", "")).explanation)
+        rationale.append(basis.explanation)
         rationale.append(option.reasoning)
         addressed.append(signals["active_time"].id)
         limitations.append(option.limitation)
