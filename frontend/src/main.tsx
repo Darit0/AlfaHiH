@@ -262,6 +262,7 @@ function App() {
                 <p className="muted">{analysis.preview ? 'Цикл с выбранными рекомендациями' : 'Время цикла As-Is'}</p>
               </> : <p role="status">Выбор изменён. Создайте To-Be, чтобы увидеть показатели для этого набора.</p>}
               <p>{result.problems.length} сигналов · выбрано {selected.length} из {result.recommendations.length}</p>
+              {result.recommendations.length > 0 && <p>Выберите технологии. В сравнении задайте минуты работы и ожидания, если для них есть обоснование.</p>}
               <button className="primary" disabled={!!busy} onClick={() => makeScenario(async () => ({
                 name: selected.length ? `Сценарий по рекомендациям · ${selected.length}` : 'Ручной сценарий To-Be',
                 analysis_id: analysis.id, recommendation_ids: selected,

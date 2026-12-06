@@ -6,7 +6,6 @@ from typing import Any
 from app.schemas import (
     AnalysisRequest,
     AnalysisResult,
-    Assumption,
     GraphPatch,
     PatchOperation,
     Problem,
@@ -19,8 +18,6 @@ ACTIVE_THRESHOLD_MIN = ACTIVE_MIN
 WAITING_THRESHOLD_MIN = 30
 WAITING_TO_ACTIVE_RATIO = 2
 ERROR_THRESHOLD = 0.05
-PILOT_PROCESSING_FACTOR = 0.9
-PILOT_WAITING_FACTOR = 0.9
 
 CRITERIA = {
     "monthly_review_threshold_hours": WORKLOAD_REVIEW_HOURS,
@@ -28,10 +25,8 @@ CRITERIA = {
     "waiting_threshold_min": WAITING_THRESHOLD_MIN,
     "waiting_to_active_ratio": WAITING_TO_ACTIVE_RATIO,
     "error_rate_threshold": ERROR_THRESHOLD,
-    "processing_factor_for_pilot": PILOT_PROCESSING_FACTOR,
-    "waiting_factor_for_pilot": PILOT_WAITING_FACTOR,
     "method": "Независимые сигналы для каждого шага. Сигнал ожидания требует выполнения обоих порогов.",
-    "effect": "Коэффициенты задают гипотезу для пилота. Эффект проверяется замерами после внедрения.",
+    "effect": "При выборе технологии сохраняются исходные минуты. Численную гипотезу аналитик задаёт отдельно для работы и ожидания.",
     "goals": "Цели передаются модулю. Версия на основе правил применяет одинаковые пороги.",
 }
 
@@ -179,8 +174,6 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
     rationale: list[str] = []
     limitations: list[str] = []
     risks: list[str] = []
-    assumptions: list[Assumption] = []
-    changes: dict[str, Any] = {}
     addressed: list[str] = []
     step_id = step["step_id"]
     human_control = None
@@ -197,13 +190,7 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
         addressed.append(signals["active_time"].id)
         limitations.append(option.limitation)
         risks.append(option.risk)
-        changes.update(
-            processing_factor=PILOT_PROCESSING_FACTOR,
-            processing_assumption=option.processing_assumption,
-        )
-        assumptions.append(
-            Assumption(step_id=step_id, metric="processing_min", explanation=option.processing_assumption)
-        )
+        rationale.append(option.processing_assumption)
         if step["automation_policy"] == "human_review" or technology in {
             Technology.LLM_ASSISTANT,
             Technology.OCR_LLM_HUMAN_REVIEW,
@@ -217,16 +204,10 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
         rationale.append("Выполнение и итоговое решение остаются за человеком. Активная работа сохраняется.")
 
     if queue_hypothesis:
-        waiting_assumption = (
-            "Организационная гипотеза: если ожидание связано с очередью к исполнителю, "
-            "выделенные окна разбора очереди могут сократить задержку. Проверить по отметкам поступления и начала работы."
-        )
         rationale.append("Выяснить причину задержки и при подтверждении очереди проверить расписание её разбора.")
         addressed.append(signals["waiting_time"].id)
         limitations.append("Источник ожидания не измерен. Нужны данные о поступлении и начале работы.")
         risks.append("Новые окна могут перенести задержку на другие задачи исполнителя.")
-        changes.update(waiting_factor=PILOT_WAITING_FACTOR, waiting_assumption=waiting_assumption)
-        assumptions.append(Assumption(step_id=step_id, metric="waiting_min", explanation=waiting_assumption))
 
     reasoning = " ".join(rationale)
     operation = PatchOperation(
@@ -235,7 +216,6 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
         technology=technology,
         rationale=reasoning,
         **({"human_control": human_control} if human_control else {}),
-        **changes,
     )
     return Recommendation(
         id=f"{step_id}:proposal",
@@ -244,7 +224,7 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
         reasoning=reasoning,
         risks=risks,
         limitations=limitations,
-        assumptions=assumptions,
+        assumptions=[],
         human_control=human_control,
         proposed_changes=GraphPatch(operations=[operation]),
     )
