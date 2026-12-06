@@ -426,11 +426,14 @@ export function Scenario({ process, saved, analysis, selected, onSelect, onSave,
           <button ref={contextButton} onClick={() => setPanel('context')}>Общий контекст</button>
           {decision && <details open={panel === 'time' || undefined}><summary>Технология и обоснование</summary>
             <strong>{technologies[decision.technology]}</strong><p>{decision.rationale}</p>
+            {decision.override_assigned && analysis?.result && !linkedRecommendations?.length &&
+              <p className="muted">Решение по шагу задано аналитиком.</p>}
             {excludedRecommendation && <p>Рекомендация для шага не вошла в сохранённый сценарий.</p>}
             {decision.human_control && <p><strong>Контроль: </strong>{decision.human_control}</p>}
             {view.assumptions.filter(item => item.step_id === selected).map(item =>
               <p key={item.metric}><strong>{item.metric === 'waiting_min' ? 'Гипотеза ожидания' : 'Гипотеза работы'} · {item.origin === 'ml' ? 'анализ' : 'сценарий'}</strong><br/>{item.explanation}</p>)}
             {linkedRecommendations?.map(item => <div key={item.id}>
+              {item.reasoning !== decision.rationale && <p><strong>Основание исходной рекомендации · </strong>{item.reasoning}</p>}
               {item.limitations.length > 0 && <p>Ограничения: {item.limitations.join(' · ')}</p>}
               {item.risks.length > 0 && <p>Риски: {item.risks.join(' · ')}</p>}
             </div>)}
