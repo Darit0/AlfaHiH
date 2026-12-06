@@ -24,6 +24,12 @@ def get_analysis(storage: Storage, id: UUID) -> dict:
     return analysis_view(storage.get_analysis(id))
 
 
+def source_signals(storage: Storage, process_id: UUID) -> list[dict] | None:
+    storage.get_process(process_id)
+    job = storage.latest_completed_analysis(process_id)
+    return job.result["analysis"]["problems"] if job is not None else None
+
+
 def prepare_request(process: ProcessSnapshot, goals: list[str]) -> AnalysisRequest:
     return AnalysisRequest(
         source_data=deepcopy(process.source_data), graph=deepcopy(process.graph), kpi=process.kpi,

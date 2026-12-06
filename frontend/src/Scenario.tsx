@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, errorMessage, isStaleScenario } from './api'
 import { WorkloadGoal } from './WorkloadGoal'
+import { useSourceSignals } from './useSourceSignals'
 import type { AnalysisView, Comparison, KPIResult, ProcessView, ScenarioEdit, ScenarioPreview, ScenarioView, StepOverride } from './contract'
 import { numberText as fmt, parametersOf, policy, stepsOf, technologies, type Step } from './model'
 import { applyTechnology, isManual, requiresControl, type TechnologyDraft } from './technology'
@@ -112,10 +113,13 @@ function mergeTimes(existing: StepOverride, draft: StepDraft) {
   return updated
 }
 
-export function Scenario({ process, saved, analysis, selected, onSelect, onSave, onDirty, onOriginal }: {
+export function Scenario({ process, saved, analysis, sourceAnalysis, selected, onSelect, onSave, onDirty, onOriginal }: {
   process: ProcessView; saved: ScenarioView; analysis?: AnalysisView; onSave: (value: ScenarioView) => void;
   selected: string; onSelect: (id: string) => void; onDirty: (dirty: boolean) => void; onOriginal: () => void
+  sourceAnalysis?: AnalysisView
 }) {
+  const sourceSignals = useSourceSignals(process.id, sourceAnalysis, analysis)
+  const selectedSignals = sourceSignals.problems?.filter(problem => problem.step_ids.includes(selected))
   const steps = stepsOf(process.graph)
   const [stale, setStale] = useState(false)
   const [reloaded, setReloaded] = useState(false)
@@ -344,7 +348,9 @@ export function Scenario({ process, saved, analysis, selected, onSelect, onSave,
     <WorkloadGoal comparison={comparison} steps={steps} step={step} toBe={toBe}
       onSelect={select} onEdit={() => setPanel('time')}/>
     <div className="workspace">
-      <GraphPanel process={process} target={view} problems={analysis?.result?.problems} stepId={selected} onSelect={select}/>
+      <div><GraphPanel process={process} target={view} problems={sourceSignals.problems} stepId={selected} onSelect={select}/>
+        {sourceSignals.message && <p className="muted" role="status">{sourceSignals.message}</p>}
+      </div>
       <section className="card details">
         {panel === 'context' ? <>
           <div className="row spread context-heading"><h2 ref={panelTitle} tabIndex={-1}>Условия сравнения</h2><button onClick={closePanel}>Закрыть</button></div>
@@ -364,6 +370,9 @@ export function Scenario({ process, saved, analysis, selected, onSelect, onSave,
           </fieldset>
         </> : <>
           <StepIdentity step={step} index={index} total={steps.length}/>
+          {!!selectedSignals?.length && <details><summary>Сигналы исходного процесса · {selectedSignals.length}</summary>
+            {selectedSignals.map(problem => <p key={problem.id}>{problem.description}</p>)}
+          </details>}
           <hr/>
           <div className="row times">
             <div><small>Работа</small><strong>{fmt(step.processing_min)} → {fmt(toBe.processing_min)} мин</strong></div>

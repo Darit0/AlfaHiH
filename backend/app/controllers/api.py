@@ -9,7 +9,7 @@ from app.application import analyses, processes, scenarios
 from app.application.storage import Storage
 from app.controllers.dto import AnalysisInput, AnalysisScenario, AnalysisView, Comparison, ProcessView, ScenarioSummary, ScenarioView
 from app.infrastructure.persistence.repository import get_repository
-from app.schemas import GraphPatch, KPIResult, ScenarioEdit
+from app.schemas import GraphPatch, KPIResult, Problem, ScenarioEdit
 
 
 router = APIRouter(prefix="/api/v1")
@@ -49,6 +49,11 @@ def get_analysis(id: UUID, session: Database):
 def list_scenarios(id: UUID, session: Database):
     session.get_process(id)
     return session.list_scenarios(id)
+
+
+@router.get("/processes/{id}/analysis-signals", response_model=list[Problem] | None)
+def get_source_signals(id: UUID, session: Database):
+    return analyses.source_signals(session, id)
 
 
 @router.post("/processes/{id}/scenarios", status_code=201, response_model=ScenarioView)

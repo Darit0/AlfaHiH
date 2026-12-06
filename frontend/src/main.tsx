@@ -393,7 +393,7 @@ function App() {
           </div>
         </section>}
         {scenario && <div hidden={tab !== 'Сравнение'} inert={confirmingProposal}><Scenario key={scenario.id} process={process} saved={scenario}
-          selected={stepId} onSelect={setStepId} analysis={linkedAnalysis} onSave={updated => setScenario(previous => previous?.id === updated.id ? updated : previous)} onDirty={setDirty}
+          selected={stepId} onSelect={setStepId} sourceAnalysis={analysis} analysis={linkedAnalysis} onSave={updated => setScenario(previous => previous?.id === updated.id ? updated : previous)} onDirty={setDirty}
           onOriginal={() => setTab('As-Is')}/></div>}
 
         <Chat key={`${process.id}/${scenario?.id ?? ''}`} processId={process.id} scenarioId={scenario?.id} dirty={dirty || !!busy} onConfirming={setConfirmingProposal}
