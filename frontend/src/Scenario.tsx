@@ -348,7 +348,19 @@ export function Scenario({ process, saved, analysis, sourceAnalysis, selected, o
     <WorkloadGoal comparison={comparison} steps={steps} step={step} toBe={toBe}
       onSelect={select} onEdit={() => setPanel('time')}/>
     <div className="workspace">
-      <div><GraphPanel process={process} target={view} problems={sourceSignals.problems} stepId={selected} onSelect={select}/>
+      <div className="comparison-results">
+        <GraphPanel process={process} target={view} problems={sourceSignals.problems} stepId={selected} onSelect={select}/>
+        <details className="card comparison-kpis"><summary>Все показатели и дельты</summary>
+          <table><thead><tr><th scope="col">Показатель</th><th scope="col">As-Is</th><th scope="col">To-Be</th></tr></thead><tbody>
+            {metrics.map(([field, label, unit]) => <tr key={field}><th scope="row">{label}, {unit}</th>
+              <td>{fmt(comparison.as_is[field])}</td><td>{fmt(comparison.to_be[field])}</td></tr>)}
+          </tbody></table>
+          <dl className="comparison-deltas">
+            <div><dt>Экономия работы</dt><dd>{fmt(comparison.delta.active_saved_per_case_min)} мин · {percent(comparison.delta.active_reduction_percent)}</dd></div>
+            <div><dt>Экономия трудозатрат</dt><dd>{fmt(comparison.delta.monthly_labor_hours_saved)} ч/мес.</dd></div>
+            <div><dt>Сокращение цикла</dt><dd>{fmt(comparison.delta.cycle_saved_per_case_min)} мин · {percent(comparison.delta.cycle_reduction_percent)}</dd></div>
+          </dl>
+        </details>
         {sourceSignals.message && <p className="muted" role="status">{sourceSignals.message}</p>}
       </div>
       <section className="card details">
@@ -380,6 +392,13 @@ export function Scenario({ process, saved, analysis, sourceAnalysis, selected, o
           </div>
           {view.assumptions.filter(item => item.step_id === selected && item.metric === 'waiting_min').map(item =>
             <p className="muted" key={item.metric}>{item.explanation}</p>)}
+          <div className="step-edit" role="group" aria-label="Редактировать шаг">
+            <strong>Редактировать шаг</strong>
+            <div className="row">
+              {panel !== 'time' && <button className="edit-action" ref={editButton} onClick={() => setPanel('time')}>Изменить время</button>}
+              {panel !== 'technology' && <button className="edit-action" ref={technologyButton} onClick={() => setPanel('technology')}>Изменить технологию</button>}
+            </div>
+          </div>
           {panel === 'time' ? <>
             <div className="row spread"><h3 ref={panelTitle} tabIndex={-1}>Редактор времени</h3><button onClick={closePanel}>Закрыть</button></div>
             <fieldset disabled={saving}>
@@ -403,7 +422,7 @@ export function Scenario({ process, saved, analysis, sourceAnalysis, selected, o
                 </fieldset>
               })}
             </fieldset>
-          </> : <button ref={editButton} onClick={() => setPanel('time')}>Изменить время</button>}
+          </> : null}
           {panel === 'technology' ? <>
             <div className="row spread"><h3 ref={panelTitle} tabIndex={-1}>Выбор технологии</h3><button onClick={closePanel}>Закрыть</button></div>
             <fieldset className="stack" disabled={saving}>
@@ -426,14 +445,14 @@ export function Scenario({ process, saved, analysis, sourceAnalysis, selected, o
               {view.assumptions.some(item => item.step_id === selected) &&
                 <p className="muted">Проверьте, подходят ли этому решению текущие допущения о времени.</p>}
             </fieldset>
-          </> : <button ref={technologyButton} onClick={() => setPanel('technology')}>Изменить технологию</button>}
+          </> : null}
           <div className="row nav-steps">
             <button disabled={index === 0} onClick={() => select(steps[index - 1].step_id)}>Предыдущий</button>
             <button disabled={index === steps.length - 1} onClick={() => select(steps[index + 1].step_id)}>Следующий</button>
           </div>
           <hr/><strong>Общие условия · As-Is и To-Be</strong>
           <p className="muted">{fmt(comparison.effective_context.monthly_volume)} заявок/мес. · {fmt(comparison.effective_context.hourly_cost_rub)} ₽/час</p>
-          <button ref={contextButton} onClick={() => setPanel('context')}>Общий контекст</button>
+          <button className="edit-action" ref={contextButton} onClick={() => setPanel('context')}>Изменить объём и ставку</button>
           {decision && <details open={panel === 'time' || undefined}><summary>Технология и обоснование</summary>
             <strong>{technologies[decision.technology]}</strong><p>{decision.rationale}</p>
             {decision.override_assigned && analysis?.result && !linkedRecommendations?.length &&
@@ -451,15 +470,6 @@ export function Scenario({ process, saved, analysis, sourceAnalysis, selected, o
         </>}
       </section>
     </div>
-    <details className="card extra"><summary>Все показатели и дельты</summary>
-      <table><thead><tr><th>Показатель</th><th>As-Is</th><th>To-Be</th></tr></thead><tbody>
-        {metrics.map(([field, label, unit]) => <tr key={field}><th scope="row">{label}, {unit}</th>
-          <td>{fmt(comparison.as_is[field])}</td><td>{fmt(comparison.to_be[field])}</td></tr>)}
-      </tbody></table>
-      <p>Экономия работы: {fmt(comparison.delta.active_saved_per_case_min)} мин · {fmt(comparison.delta.monthly_labor_hours_saved)} ч/мес.</p>
-      <p>Сокращение цикла: {fmt(comparison.delta.cycle_saved_per_case_min)} мин.
-        {' '}Относительная дельта работы: {percent(comparison.delta.active_reduction_percent)}. Цикла: {percent(comparison.delta.cycle_reduction_percent)}.</p>
-    </details>
     <button className="reset" disabled={saving} onClick={() => {
       clearDraft(); setResetSteps(true); setResetContext(true); setPanel('details')
     }}>Сбросить сценарий</button>

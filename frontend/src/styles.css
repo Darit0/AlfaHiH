@@ -164,3 +164,27 @@ dialog::backdrop { background: #17223566; }
   .details > p, .times, .nav-steps, .details > button { font-size: 14px; }
   .details button { min-height: 32px; padding-block: 4px; }
 }
+
+.step-edit { display: grid; gap: 6px; margin-block: 10px; }
+.edit-action { background: var(--pale-blue); border-color: #9cb4d9; color: var(--blue); }
+.edit-action:hover:not(:disabled) { background: #d7e5fb; }
+.nav-steps button { border-color: transparent; background: transparent; color: var(--muted); }
+.comparison-results { display: grid; gap: 16px; }
+.comparison-kpis { margin: 0; min-width: 0; }
+.comparison-kpis table { width: 100%; }
+.comparison-kpis th[scope="row"] { font-weight: 500; }
+.comparison-kpis th:not(:first-child), .comparison-kpis td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.comparison-deltas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 8px 16px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  background: #f3f5f7;
+  border-radius: 8px;
+}
+.comparison-deltas dt { color: var(--muted); font-size: 14px; }
+.comparison-deltas dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
