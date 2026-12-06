@@ -129,23 +129,25 @@ def run():
 
     analysis = wait_analysis(process_path)
     recommendation = next(item for item in analysis["result"]["recommendations"]
-                          if any(operation["step_id"] == step_id and operation.get("waiting_assumption")
+                          if any(operation["step_id"] == step_id
                                  for operation in item["proposed_changes"]["operations"]))
     from_analysis = document(process_path + "/scenarios", {
         "name": "Проверка происхождения", "analysis_id": analysis["id"], "recommendation_ids": [recommendation["id"]],
     }, status=201)
     derived_id = from_analysis["id"]
+    assert from_analysis["assumptions"] == []
+    assert from_analysis["comparison"]["to_be"] == from_analysis["comparison"]["as_is"]
     proposal = card(ask(route, step_id, view_step(from_analysis, step_id)["processing_min"] + 1,
                         scenario_id=derived_id))
     status, saved = confirm(derived_id, proposal["proposal_id"])
     assert status == 200 and saved["applied_recommendations"] == from_analysis["applied_recommendations"]
     assert {item["metric"]: item["origin"] for item in saved["assumptions"] if item["step_id"] == step_id} == {
-        "processing_min": "user", "waiting_min": "ml",
+        "processing_min": "user",
     }
     assert document("/scenarios/" + derived_id)["assumptions"] == saved["assumptions"]
     adjusted_context = patch("/scenarios/" + derived_id, {"comparison_context": {"monthly_volume": 999}})
     assert adjusted_context["assumptions"] == saved["assumptions"]
-    print("PASS: user active-time assumption and original ML waiting assumption survive GET and later context edits")
+    print("PASS: technology selection preserves source times; the explicit user assumption survives GET and context edits")
 
 
 if __name__ == "__main__":

@@ -6,30 +6,27 @@ from typing import Any
 from app.schemas import (
     AnalysisRequest,
     AnalysisResult,
-    Assumption,
     GraphPatch,
     PatchOperation,
     Problem,
     Recommendation,
     Technology,
 )
+from ml.analysis.evidence import ACTIVE_MIN, WORKLOAD_REVIEW_HOURS, add_workload_evidence, step_evidence
 
-ACTIVE_THRESHOLD_MIN = 5
+ACTIVE_THRESHOLD_MIN = ACTIVE_MIN
 WAITING_THRESHOLD_MIN = 30
 WAITING_TO_ACTIVE_RATIO = 2
 ERROR_THRESHOLD = 0.05
-PILOT_PROCESSING_FACTOR = 0.9
-PILOT_WAITING_FACTOR = 0.9
 
 CRITERIA = {
+    "monthly_review_threshold_hours": WORKLOAD_REVIEW_HOURS,
     "active_threshold_min": ACTIVE_THRESHOLD_MIN,
     "waiting_threshold_min": WAITING_THRESHOLD_MIN,
     "waiting_to_active_ratio": WAITING_TO_ACTIVE_RATIO,
     "error_rate_threshold": ERROR_THRESHOLD,
-    "processing_factor_for_pilot": PILOT_PROCESSING_FACTOR,
-    "waiting_factor_for_pilot": PILOT_WAITING_FACTOR,
     "method": "Независимые сигналы для каждого шага. Сигнал ожидания требует выполнения обоих порогов.",
-    "effect": "Коэффициенты задают гипотезу для пилота. Эффект проверяется замерами после внедрения.",
+    "effect": "При выборе технологии сохраняются исходные минуты. Численную гипотезу аналитик задаёт отдельно для работы и ожидания.",
     "goals": "Цели передаются модулю. Версия на основе правил применяет одинаковые пороги.",
 }
 
@@ -77,6 +74,22 @@ OPTIONS = {
         "Извлечение может пропустить поля или исказить значения.",
         "извлечённые поля и комплектность по исходным документам",
     ),
+    "report_template": Option(
+        Technology.TEMPLATE_AUTOMATION,
+        "Подставлять проверенные значения в утверждённую форму отчёта.",
+        "В пилоте замерить заполнение формы и проверку итогов.",
+        "Нужны стабильный формат и согласованное соответствие полей источникам.",
+        "Изменение макета отчёта может сместить значения полей.",
+        "подстановку полей и итоговые значения по источнику",
+    ),
+    "rpa": Option(
+        Technology.RPA,
+        "Проверить повторение однотипного ввода роботом через экранную форму.",
+        "Сравнить ручной ввод с работой робота, включая обработку исключений.",
+        "Нужны стабильная форма, разрешение на роботизацию и ручной маршрут для исключений.",
+        "После обновления экрана робот может заполнить неверное поле.",
+        "заполненные поля по источнику и ошибки экранного ввода",
+    ),
     "reporting": Option(
         Technology.LLM_ASSISTANT,
         "Помощник может подготовить черновик комментариев к уже рассчитанным показателям.",
@@ -96,7 +109,7 @@ OPTIONS = {
 }
 
 
-def get_signals(step: dict[str, Any]) -> list[Problem]:
+def get_signals(step: dict[str, Any], volume: int) -> list[Problem]:
     processing = step["processing_min"]
     waiting = step["waiting_min"]
     error_rate = step.get("error_rate")
@@ -131,7 +144,7 @@ def get_signals(step: dict[str, Any]) -> list[Problem]:
                 f"Частота ошибок {error_rate:.1%}. Перед изменением нужно уточнить типы и причины ошибок.",
             )
         )
-    return [
+    problems = [
         Problem(
             id=f"{step['step_id']}:{signal_type}",
             step_ids=[step["step_id"]],
@@ -143,25 +156,17 @@ def get_signals(step: dict[str, Any]) -> list[Problem]:
         for triggered, signal_type, severity, evidence, description in checks
         if triggered
     ]
-
-
-def select_option(step: dict[str, Any], signals: dict[str, Problem]) -> Option | None:
-    if (
-        "active_time" not in signals
-        or step["automation_policy"] == "manual_only"
-        or step["role"].strip().casefold() in {"сервис", "service"}
-    ):
-        return None
-    if step["action_type"] == "reporting":
-        context = f"{step['name']} {step.get('description', '')}".casefold()
-        if not any(term in context for term in ("текст", "комментар", "comment", "narrative")):
-            return None
-    return OPTIONS.get(step["action_type"])
+    add_workload_evidence(step, volume, problems)
+    return problems
 
 
 def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | None:
     signals = {problem.type: problem for problem in problems}
-    option = select_option(step, signals)
+    basis = step_evidence(step)
+    option = None
+    if ("active_time" in signals and basis and basis.option and step["automation_policy"] != "manual_only"
+            and step["role"].strip().casefold() not in {"сервис", "service"}):
+        option = OPTIONS[basis.option]
     queue_hypothesis = "waiting_time" in signals
     if option is None and not queue_hypothesis:
         return None
@@ -169,8 +174,6 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
     rationale: list[str] = []
     limitations: list[str] = []
     risks: list[str] = []
-    assumptions: list[Assumption] = []
-    changes: dict[str, Any] = {}
     addressed: list[str] = []
     step_id = step["step_id"]
     human_control = None
@@ -178,17 +181,15 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
 
     if option is not None:
         technology = option.technology
+        active = signals["active_time"].evidence
+        rationale.append(f"Шаг занимает {active['processing_min']:g} мин на заявку "
+                         f"при объёме {active['monthly_volume']:g} в месяц.")
+        rationale.append(basis.explanation)
         rationale.append(option.reasoning)
         addressed.append(signals["active_time"].id)
         limitations.append(option.limitation)
         risks.append(option.risk)
-        changes.update(
-            processing_factor=PILOT_PROCESSING_FACTOR,
-            processing_assumption=option.processing_assumption,
-        )
-        assumptions.append(
-            Assumption(step_id=step_id, metric="processing_min", explanation=option.processing_assumption)
-        )
+        rationale.append(option.processing_assumption)
         if step["automation_policy"] == "human_review" or technology in {
             Technology.LLM_ASSISTANT,
             Technology.OCR_LLM_HUMAN_REVIEW,
@@ -202,16 +203,10 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
         rationale.append("Выполнение и итоговое решение остаются за человеком. Активная работа сохраняется.")
 
     if queue_hypothesis:
-        waiting_assumption = (
-            "Организационная гипотеза: если ожидание связано с очередью к исполнителю, "
-            "выделенные окна разбора очереди могут сократить задержку. Проверить по отметкам поступления и начала работы."
-        )
         rationale.append("Выяснить причину задержки и при подтверждении очереди проверить расписание её разбора.")
         addressed.append(signals["waiting_time"].id)
         limitations.append("Источник ожидания не измерен. Нужны данные о поступлении и начале работы.")
         risks.append("Новые окна могут перенести задержку на другие задачи исполнителя.")
-        changes.update(waiting_factor=PILOT_WAITING_FACTOR, waiting_assumption=waiting_assumption)
-        assumptions.append(Assumption(step_id=step_id, metric="waiting_min", explanation=waiting_assumption))
 
     reasoning = " ".join(rationale)
     operation = PatchOperation(
@@ -220,7 +215,6 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
         technology=technology,
         rationale=reasoning,
         **({"human_control": human_control} if human_control else {}),
-        **changes,
     )
     return Recommendation(
         id=f"{step_id}:proposal",
@@ -229,7 +223,7 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
         reasoning=reasoning,
         risks=risks,
         limitations=limitations,
-        assumptions=assumptions,
+        assumptions=[],
         human_control=human_control,
         proposed_changes=GraphPatch(operations=[operation]),
     )
@@ -241,7 +235,7 @@ def analyze(request: AnalysisRequest) -> AnalysisResult:
     problems: list[Problem] = []
     recommendations: list[Recommendation] = []
     for step in steps:
-        signals = get_signals(step)
+        signals = get_signals(step, request.source_data["monthly_volume"])
         problems.extend(signals)
         if "update_step" in request.allowed_operations:
             proposal = suggest(step, signals)

@@ -15,17 +15,39 @@ NO_HUMAN_REVIEW = re.compile(
     r"|no human (?:review|approval|verification|oversight)",
     re.IGNORECASE,
 )
+PREPARATION = re.compile(
+    r"\b(?:заполня\w*|заполнен\w*|предзаполн\w*|извлека\w*|распозна\w*|черновик\w*|"
+    r"prefill\w*|extract\w*|draft\w*)\b", re.IGNORECASE,
+)
+FINAL_ACTION = re.compile(
+    r"решени\w*|утвержд\w*|одобр\w*|переда\w*|выпуск\w*|approv\w*|decision|release\w*", re.IGNORECASE,
+)
+REVIEW_EVIDENCE = re.compile(
+    r"проверк|проверя|сверк|сверя|подтверж|утвержд|подпис|визир|согласов|ответственн|"
+    r"специалист|оператор|сотрудник|эксперт|аналитик|руководител|исполнител|комисси|"
+    r"начальник|дежурн|бухгалтер|менеджер|инспектор|аудитор|контрол[её]р|"
+    r"review|verif|approv|sign.?off|supervisor|operator|specialist|officer|manager", re.I,
+)
+PLACEHOLDER_CONTROL = re.compile(
+    r"(?:да|нет|yes|no|n/a|tbd|контроль|review|позже|пока неизвестно|"
+    r"(?:уточним|решим|определим)(?:\s+(?:позже|потом|дополнительно|на пилоте|после пилота))?|"
+    r"to be (?:determined|confirmed|decided))", re.IGNORECASE,
+)
 AUTONOMOUS_DECISION = re.compile(
     r"(?:финальн\w+|окончательн\w+) решени\w+ (?:принимается|утверждается) автоматически"
     r"|автоматически (?:принимает|утверждает) (?:финальн\w+|окончательн\w+) решени\w+"
     r"|(?:финальн\w+|окончательн\w+) решени\w+ (?:принимает|утверждает) (?:система|алгоритм|модель)"
     r"|автономн\w+ (?:финальн\w+ |окончательн\w+ )?(?:решени\w+|утвержден\w+)"
     r"|automatically (?:makes?|takes?|approves?) (?:the )?final decision"
+    r"|(?:итог\w*|финальн\w+|окончательн\w+)\s+(?:решени\w+\s+)?"
+    r"(?:принимает|утверждает|одобряет)\s+(?:система|алгоритм|модель)"
+    r"|(?:финальн\w+|окончательн\w+) решени\w+ (?:система|алгоритм|модель) (?:принимает|утверждает)"
+    r"|(?:система|алгоритм|модель) (?:сама |самостоятельно )?(?:принимает|утверждает) (?:итог|финальн\w+ решени|окончательн\w+ решени)"
     r"|autonomous final decision|final decision is (?:made|approved) automatically",
     re.IGNORECASE,
 )
 PROHIBITION = re.compile(
-    r"нельзя|запрещ|недопустим|нет (?:передач|допуск|доступ)"
+    r"нельзя|запрещ|недопустим|невозможн|нет (?:передач|допуск|доступ)"
     r"|не (?:использу|переда|допуска|принима|утвержда|сохраня|предлага|автомат)"
     r"|must not|cannot|prohibit|never",
     re.IGNORECASE,
@@ -42,6 +64,33 @@ WAITING_FROM_ACTIVE = re.compile(
     r"(?:active (?:time|work)|processing time)",
     re.IGNORECASE,
 )
+FASTER_PROCESSING = re.compile(
+    r"(?:сверк|обработк|проверк|ввод|работ|выполн|операци|processing|review|active work)\w*"
+    r"[^.;]{0,35}(?:быстрее|ускор|меньше времени|сократ|faster|quicker)"
+    r"|(?:ускор\w*|быстр\w*) (?:ручн\w+ )?(?:сверк|обработк|проверк|ввод|работ)\w*", re.I,
+)
+QUEUE_REDUCTION = re.compile(
+    r"(?:очеред|ожидани|waiting|queue)\w*[^.;]{0,30}(?:сократ|сокращ|уменьш|сниз|снижа|короче|shorter|decreas)"
+    r"|(?:сокращ|уменьш|сниж)\w* (?:времени )?(?:очеред|ожидани)\w*", re.I,
+)
+QUEUE_MECHANISM = re.compile(
+    r"(?:кажд\w+|раз в|раза в) (?:\d+ )?(?:час|смен|день|минут)\w*"
+    r"|\b(?:ежечасн|почасов)\w*"
+    r"|(?:раньше|до начала|(?:более )?ранн\w*)[^.;]{0,25}(?:окн|пакет|рейс|отправк)"
+    r"|(?:earlier|next) (?:batch|dispatch|window)|(?:hourly|daily) (?:batch|dispatch|triage)", re.I,
+)
+
+
+def waiting_depends_only_on_processing(reason: str) -> bool:
+    clauses = re.split(r"[.;!?]|\b(?:но|однако|but)\b", reason, flags=re.I)
+    if any(QUEUE_MECHANISM.search(clause) and not re.search(
+            r"\b(?:не (?:попад|успев|меня|буд|разбира)|неизменн|без изменени|cannot|unchanged)", clause, re.I)
+           for clause in clauses):
+        return False
+    if _explicit_violation(WAITING_FROM_ACTIVE, reason):
+        return True
+    return bool(FASTER_PROCESSING.search(reason) and QUEUE_REDUCTION.search(reason)
+                and re.search(r"поэтому|потому что|так как|за сч[её]т|благодаря|значит|because|therefore", reason, re.I))
 
 
 def overrides_from_operations(operations: list[dict]) -> list[dict]:
@@ -93,6 +142,21 @@ def _explicit_violation(pattern: re.Pattern, text: str) -> bool:
     return False
 
 
+def contradicts_review(text: str, *, required_role: str | None = None) -> bool:
+    has_description = False
+    for clause in re.split(r"[.;!?\n]|,\s*(?=(?:а\s+|но\s+)?(?:итог|решение|результат|специалист|сотрудник))",
+                           text, flags=re.IGNORECASE):
+        if _explicit_violation(AUTONOMOUS_DECISION, clause):
+            return True
+        if _explicit_violation(NO_HUMAN_REVIEW, clause):
+            if not PREPARATION.search(clause) or FINAL_ACTION.search(clause):
+                return True
+            continue
+        if REVIEW_EVIDENCE.search(clause) or (required_role and required_role.casefold() in clause.casefold()):
+            has_description = True
+    return required_role is not None and not has_description
+
+
 def _apply_override(original: dict, step: dict, override: dict) -> None:
     _validate_text(override)
     automated = override["technology"] not in AUTOMATED_EXCLUSIONS
@@ -107,14 +171,11 @@ def _apply_override(original: dict, step: dict, override: dict) -> None:
     if policy == "human_review" and automated:
         control = override.get("human_control")
         if (not control
-                or control.strip().casefold() in {"да", "нет", "yes", "no", "n/a", "контроль", "review"}
-                or any(_explicit_violation(pattern, text)
-                       for text in (control, override["rationale"])
-                       for pattern in (NO_HUMAN_REVIEW, AUTONOMOUS_DECISION))):
-            raise DomainError("HUMAN_REVIEW_REQUIRED", "Укажите обязательное подтверждение результата человеком.", detail)
-
-    if _explicit_violation(WAITING_FROM_ACTIVE, override.get("waiting_assumption", "")):
-        raise DomainError("WAITING_ASSUMPTION_REQUIRED", "Опишите самостоятельную причину изменения ожидания.", detail)
+                or PLACEHOLDER_CONTROL.fullmatch(control.strip().rstrip(".!?").strip())
+                or contradicts_review(control, required_role=original["role"]) or contradicts_review(override["rationale"])):
+            raise DomainError("HUMAN_REVIEW_REQUIRED",
+                              "Укажите роль проверяющего или способ подтверждения результата до передачи дальше.",
+                              detail)
 
     for metric in ("processing", "waiting"):
         field = f"{metric}_min"
@@ -123,6 +184,10 @@ def _apply_override(original: dict, step: dict, override: dict) -> None:
             step[field] = override[field]
         elif factor in override and override[factor] != 1:
             step[field] = number(Decimal(str(original[field])) * Decimal(str(override[factor])))
+    if step["waiting_min"] < original["waiting_min"] and waiting_depends_only_on_processing(
+            override["waiting_assumption"]):
+        raise DomainError("WAITING_ASSUMPTION_REQUIRED",
+                          "Укажите, что изменит очередь: например, частоту разбора или окно отправки.", detail)
     if policy == "manual_only":
         if step["processing_min"] != original["processing_min"]:
             raise DomainError("MANUAL_TIME_FIXED", "Активное время ручного шага должно сохраняться.", detail)

@@ -1,3 +1,4 @@
+from datetime import timezone
 from uuid import UUID
 
 from app.application.storage import Storage
@@ -9,9 +10,18 @@ from app.domain.services.scenario import (
 from app.domain.services.validation import DomainError
 
 
+def scenario_revision(scenario: ScenarioSnapshot) -> str:
+    return scenario.updated_at.astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+
+def check_revision(scenario: ScenarioSnapshot, expected: str | None) -> None:
+    if expected is not None and expected != scenario_revision(scenario):
+        raise DomainError("SCENARIO_STALE", "Сохранённый сценарий изменился. Загрузите актуальные данные и проверьте черновик.", status=409)
+
+
 def scenario_view(scenario: ScenarioSnapshot, view: dict) -> dict:
     return {"id": scenario.id, "process_id": scenario.process_id, "analysis_id": scenario.analysis_id,
-            "name": scenario.name, "type": scenario.type} | view
+            "name": scenario.name, "type": scenario.type, "revision": scenario_revision(scenario)} | view
 
 
 def create_official(storage: Storage, id: UUID, payload: dict) -> dict:
@@ -42,17 +52,20 @@ def current_scenario(storage: Storage, id: UUID, *, lock: bool = False) -> tuple
 
 def edited_scenario(scenario: ScenarioSnapshot, source: dict, changes: dict) -> dict:
     params = edit_parameters(scenario.parameters, changes)
-    previous = scenario.applied_recommendations
-    changed_ids = set()
-    if isinstance(params["step_overrides"], list) and (
-        "step_overrides" in changes or changes.get("reset_overrides")
-    ):
-        before = {item["step_id"]: item for item in scenario.parameters["step_overrides"]}
-        after = {item["step_id"]: item for item in params["step_overrides"] or []}
-        changed_ids = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
-        previous = retain_recommendations(previous, changed_ids)
-    assumptions = [item for item in scenario.assumptions if item["step_id"] not in changed_ids]
-    return materialize(source, params, previous, previous_assumptions=assumptions)
+    view = materialize(source, params, scenario.applied_recommendations,
+                       previous_assumptions=scenario.assumptions)
+    before = {item["step_id"]: item for item in scenario.parameters["step_overrides"]}
+    after = {item["step_id"]: item for item in params["step_overrides"]}
+    replaced = {key for key, old in before.items()
+                if key not in after or old["technology"] != after[key]["technology"]}
+    view["applied_recommendations"] = retain_recommendations(scenario.applied_recommendations, replaced)
+    for assumption in view["assumptions"]:
+        key = assumption["step_id"]
+        metric = assumption["metric"].removesuffix("_min")
+        fields = (f"{metric}_min", f"{metric}_factor", f"{metric}_assumption")
+        if any(before.get(key, {}).get(field) != after[key].get(field) for field in fields):
+            assumption["origin"] = "user"
+    return view
 
 
 def get_scenario(storage: Storage, id: UUID) -> dict:
@@ -62,26 +75,25 @@ def get_scenario(storage: Storage, id: UUID) -> dict:
     return scenario_view(scenario, view)
 
 
-def update_scenario(storage: Storage, id: UUID, changes: dict) -> dict:
+def update_scenario(storage: Storage, id: UUID, changes: dict, revision: str | None = None) -> dict:
     scenario, source = current_scenario(storage, id, lock=True)
+    check_revision(scenario, revision)
     view = edited_scenario(scenario, source, changes)
     return scenario_view(storage.update_scenario(id, view), view)
 
 
-def patch_scenario(storage: Storage, id: UUID, operations: list[dict]) -> dict:
+def patch_scenario(storage: Storage, id: UUID, operations: list[dict], revision: str | None = None) -> dict:
     scenario, source = current_scenario(storage, id, lock=True)
+    check_revision(scenario, revision)
     changes = overrides_from_operations(operations)
     overrides = merge_overrides(scenario.parameters["step_overrides"], changes)
-    params = scenario.parameters | {"step_overrides": overrides}
-    changed_ids = {item["step_id"] for item in changes}
-    previous = retain_recommendations(scenario.applied_recommendations, changed_ids)
-    assumptions = [item for item in scenario.assumptions if item["step_id"] not in changed_ids]
-    view = materialize(source, params, previous, previous_assumptions=assumptions)
+    view = edited_scenario(scenario, source, {"step_overrides": overrides})
     return scenario_view(storage.update_scenario(id, view), view)
 
 
-def preview_scenario(storage: Storage, id: UUID, changes: dict) -> dict:
+def preview_scenario(storage: Storage, id: UUID, changes: dict, revision: str | None = None) -> dict:
     scenario, source = current_scenario(storage, id)
+    check_revision(scenario, revision)
     return scenario_view(scenario, edited_scenario(scenario, source, changes))
 
 

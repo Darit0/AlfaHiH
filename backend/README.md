@@ -36,7 +36,7 @@ CHAT_PROVIDER=ml.chat.process_assistant:chat
 OPENROUTER_ALLOWED_PROCESS_IDS=<внутренние UUID разрешённых учебных процессов через запятую>
 ```
 
-Установите `OPENROUTER_API_KEY` локально. Отсутствие ключа или UUID в списке включает явный резерв на правилах без отправки данных во внешний сервис. Применение настройки — `docker compose up --build -d --wait`. Для карточек чата используйте один worker. [Контракт и примеры](../.agents/ml/INTEGRATION.md).
+Оба режима чата локально отвечают на вопросы о KPI и шагах и готовят предпросмотр явной правки активного времени. Для качественных советов расширенного чата установите `OPENROUTER_API_KEY` локально и добавьте UUID процесса в список. Если внешний сервис недоступен, чат переходит в режим правил. Применение настройки — `docker compose up --build -d --wait`. Для карточек чата используйте один worker. [Контракт и примеры](../.agents/ml/INTEGRATION.md).
 
 Символическая ссылка `backend/ml` на корневой пакет `ml/` поддерживает старые способы запуска, включая `uvicorn --app-dir backend` и `PYTHONPATH=backend`. Docker копирует модули из корневого `ml/` в образ. Для существующих конфигураций по-прежнему действуют `app.ml:analyze`, `app.infrastructure.analysis.rules:analyze`, `app.infrastructure.analysis.recommendation_engine:analyze`, `app.infrastructure.chat.rules:chat` и `app.infrastructure.chat.process_assistant:chat`.
 

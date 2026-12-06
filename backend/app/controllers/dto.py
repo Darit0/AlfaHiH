@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -88,7 +89,14 @@ class ScenarioPreview(BaseModel):
     step_decisions: list[StepDecision]
 
 
+class ScenarioSummary(BaseModel):
+    id: UUID
+    name: str
+    updated_at: datetime
+
+
 class ScenarioView(ScenarioPreview):
+    revision: str
     id: UUID
     process_id: UUID
     analysis_id: UUID | None

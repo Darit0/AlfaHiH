@@ -1,19 +1,20 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, Request
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 
 from app.application import analyses, processes, scenarios
 from app.application.storage import Storage
-from app.controllers.dto import AnalysisInput, AnalysisScenario, AnalysisView, Comparison, ProcessView, ScenarioView
+from app.controllers.dto import AnalysisInput, AnalysisScenario, AnalysisView, Comparison, ProcessView, ScenarioSummary, ScenarioView
 from app.infrastructure.persistence.repository import get_repository
-from app.schemas import GraphPatch, KPIResult, ScenarioEdit
+from app.schemas import GraphPatch, KPIResult, Problem, ScenarioEdit
 
 
 router = APIRouter(prefix="/api/v1")
 Database = Annotated[Storage, Depends(get_repository)]
+Revision = Annotated[str | None, Header(alias="X-Scenario-Revision", description="Версия сохранённого сценария, на которой построен черновик.")]
 
 
 @router.post("/processes/import", status_code=201, response_model=ProcessView)
@@ -44,6 +45,17 @@ def get_analysis(id: UUID, session: Database):
     return analyses.get_analysis(session, id)
 
 
+@router.get("/processes/{id}/scenarios", response_model=list[ScenarioSummary])
+def list_scenarios(id: UUID, session: Database):
+    session.get_process(id)
+    return session.list_scenarios(id)
+
+
+@router.get("/processes/{id}/analysis-signals", response_model=list[Problem] | None)
+def get_source_signals(id: UUID, session: Database):
+    return analyses.source_signals(session, id)
+
+
 @router.post("/processes/{id}/scenarios", status_code=201, response_model=ScenarioView)
 def create_scenario(id: UUID, session: Database, payload: Annotated[dict, Body()]):
     if "analysis_id" not in payload:
@@ -63,19 +75,19 @@ def get_scenario(id: UUID, session: Database):
 
 
 @router.patch("/scenarios/{id}", response_model=ScenarioView)
-def update_scenario(id: UUID, session: Database, payload: ScenarioEdit):
-    return scenarios.update_scenario(session, id, payload.model_dump(mode="json", exclude_unset=True))
+def update_scenario(id: UUID, session: Database, payload: ScenarioEdit, revision: Revision = None):
+    return scenarios.update_scenario(session, id, payload.model_dump(mode="json", exclude_unset=True), revision)
 
 
 @router.post("/scenarios/{id}/patches", response_model=ScenarioView)
-def patch_scenario(id: UUID, session: Database, payload: GraphPatch):
+def patch_scenario(id: UUID, session: Database, payload: GraphPatch, revision: Revision = None):
     operations = [operation.model_dump(mode="json", exclude_unset=True) for operation in payload.operations]
-    return scenarios.patch_scenario(session, id, operations)
+    return scenarios.patch_scenario(session, id, operations, revision)
 
 
 @router.post("/scenarios/{id}/preview", response_model=ScenarioView)
-def preview_scenario(id: UUID, session: Database, payload: ScenarioEdit):
-    return scenarios.preview_scenario(session, id, payload.model_dump(mode="json", exclude_unset=True))
+def preview_scenario(id: UUID, session: Database, payload: ScenarioEdit, revision: Revision = None):
+    return scenarios.preview_scenario(session, id, payload.model_dump(mode="json", exclude_unset=True), revision)
 
 
 @router.get("/scenarios/{id}/kpi", response_model=KPIResult)
