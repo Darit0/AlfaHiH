@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import p001 from '../../datasets/processes/P001.json'
+import p002 from '../../datasets/processes/P002.json'
 import p003 from '../../datasets/processes/P003.json'
 import { api, errorMessage } from './api'
 import { Chat } from './Chat'
@@ -151,13 +152,12 @@ function App() {
 
   return <>
     <header><div className="row spread frame"><strong className="row"><span className="logo" aria-hidden="true">A</span>AI Process Architect</strong>
-      {process && <button className="plain" disabled={!!busy} onClick={goHome}>Все процессы</button>}</div></header>
+      {process && <button className="plain" disabled={!!busy} onClick={goHome}>К импорту процессов</button>}</div></header>
     <main className="frame">
       {busy && <p role="status" className="muted">{busy}</p>}
       {error && <p role="alert" className="error">{error}</p>}
       {!process ? <>
         <h1 className="display" ref={title} tabIndex={-1}>Импорт процесса</h1>
-        <p className="muted">Откройте JSON As-Is или начните с учебного примера.</p>
         <div className="import-layout">
           <section className="card upload" onDragOver={event => event.preventDefault()} onDrop={event => {
             event.preventDefault()
@@ -165,7 +165,7 @@ function App() {
             if (file) importProcess(() => readJson(file))
           }}>
             <h2>Загрузите процесс As-Is</h2>
-            <p className="muted">Перетащите файл сюда или выберите его на устройстве.</p>
+            <p className="muted">Перетащите JSON сюда или выберите файл. Поддерживаются процессы от 1 до 30 последовательных шагов.</p>
             <button className="primary" disabled={!!busy} onClick={() => sourceInput.current?.click()}>Выбрать JSON</button>
             <input ref={sourceInput} aria-label="JSON As-Is" hidden type="file" accept=".json,application/json" onChange={event => {
               const file = event.target.files?.[0]
@@ -175,6 +175,7 @@ function App() {
           </section>
           <section className="card examples"><h2>Учебные примеры</h2>
             <button disabled={!!busy} onClick={() => importProcess(async () => p001)}>P001 · Корпоративная заявка</button>
+            <button disabled={!!busy} onClick={() => importProcess(async () => p002)}>P002 · Ежемесячная отчётность</button>
             <button disabled={!!busy} onClick={() => importProcess(async () => p003)}>P003 · Оптимизированный запрос</button>
             <button disabled={!!busy} onClick={() => importProcess(async () => ({
               ...p001, steps: p001.steps.map((item, index) => index ? item : { ...item, processing_min: -1 }),
@@ -193,20 +194,24 @@ function App() {
         </div>
         <nav className="row" aria-label="Рабочая область">
           {(['As-Is', 'Анализ', 'Сравнение'] as const).map(item =>
-            <button key={item} aria-current={tab === item ? 'page' : undefined} disabled={item === 'Сравнение' && !scenario}
+            <button key={item} aria-current={tab === item ? 'page' : undefined}
               onClick={() => setTab(item)}>{item}</button>)}
           {dirty && tab !== 'Сравнение' && <span className="badge draft">Есть несохранённые правки в сравнении</span>}
         </nav>
 
         {tab === 'As-Is' && <>
           <div className="row spread scenario-toolbar"><h2>Исходный процесс As-Is</h2>
-            <button className="primary" disabled={!!busy || running} onClick={startAnalysis}>Запустить анализ</button></div>
+            {result || running
+              ? <button className="primary" onClick={() => setTab('Анализ')}>{running ? 'Анализ выполняется…' : 'Открыть результат анализа'}</button>
+              : <button className="primary" disabled={!!busy} onClick={startAnalysis}>Запустить анализ</button>}</div>
           <Metrics kpi={process.kpi}/>
           <div className="workspace">
-            <GraphPanel process={process} stepId={stepId} onSelect={setStepId}/>
+            <GraphPanel process={process} problems={result?.problems} stepId={stepId} onSelect={setStepId}/>
             <section className="card details">
               {step && <><StepIdentity step={step} index={index} total={steps.length}/>
                 <p>{step.description}</p><p>Доля ошибок: {step.error_rate == null ? 'неизвестна' : `${fmt(step.error_rate * 100)}%`}</p></>}
+              {result?.problems.filter(problem => problem.step_ids.includes(stepId)).map(problem =>
+                <p className="step-finding" key={problem.id}>{problem.description}</p>)}
               <hr/><strong>Исходные условия</strong>
               <p>{fmt(process.parameters.monthly_volume)} заявок/мес. · {fmt(process.parameters.hourly_cost_rub)} ₽/час</p>
             </section>
@@ -252,18 +257,29 @@ function App() {
             </section>
             <aside className="card details">
               <span className="badge saved">Анализ завершён</span>
-              <h2>{fmt(analysis.preview?.kpi.cycle_minutes ?? process.kpi.cycle_minutes)} мин</h2>
-              <p className="muted">{analysis.preview ? 'Время цикла для автоматического набора' : 'Время цикла As-Is'}</p>
-              {!sameSelection && <p>Выбор изменён. Точные KPI появятся после создания To-Be.</p>}
+              {sameSelection ? <>
+                <h2>{fmt(analysis.preview?.kpi.cycle_minutes ?? process.kpi.cycle_minutes)} мин</h2>
+                <p className="muted">{analysis.preview ? 'Цикл с выбранными рекомендациями' : 'Время цикла As-Is'}</p>
+              </> : <p role="status">Выбор изменён. Создайте To-Be, чтобы увидеть показатели для этого набора.</p>}
               <p>{result.problems.length} сигналов · выбрано {selected.length} из {result.recommendations.length}</p>
               <button className="primary" disabled={!!busy} onClick={() => makeScenario(async () => ({
                 name: selected.length ? `Сценарий по рекомендациям · ${selected.length}` : 'Ручной сценарий To-Be',
                 analysis_id: analysis.id, recommendation_ids: selected,
               }))}>{selected.length ? 'Создать To-Be' : 'Создать To-Be без рекомендаций'}</button>
+              <button className="plain" disabled={!!busy} onClick={startAnalysis}>Повторить анализ</button>
             </aside>
           </div>}
         </>}
 
+        {tab === 'Сравнение' && !scenario && <section className="card comparison-start">
+          <h2>С какого сценария начать?</h2>
+          <p>Выберите рекомендации в анализе или загрузите готовый JSON To-Be для этого процесса.</p>
+          <div className="row">
+            <button className="primary" disabled={!!busy} onClick={result || running ? () => setTab('Анализ') : startAnalysis}>
+              {result ? 'Выбрать рекомендации' : running ? 'Перейти к анализу' : 'Запустить анализ'}</button>
+            <button disabled={!!busy} onClick={() => scenarioInput.current?.click()}>Выбрать файл To-Be</button>
+          </div>
+        </section>}
         {scenario && <div hidden={tab !== 'Сравнение'} inert={confirmingProposal}><Scenario key={scenario.id} process={process} saved={scenario}
           analysis={analysis?.id === scenario.analysis_id ? analysis : undefined} onSave={updated => setScenario(previous => previous?.id === updated.id ? updated : previous)} onDirty={setDirty}
           onOriginal={() => setTab('As-Is')}/></div>}

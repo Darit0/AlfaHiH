@@ -294,7 +294,7 @@ test('SSE: вопрос, уточнение, ошибка HTTP, отмена и 
   expect(await readScenario(page, scenario.id)).toEqual(scenario)
   await page.getByRole('button', { name: 'Свернуть' }).click()
   await expect(page.getByRole('button', { name: 'Чат', exact: true })).toBeFocused()
-  await page.getByRole('button', { name: 'Все процессы' }).click()
+  await page.getByRole('button', { name: 'К импорту процессов' }).click()
   await input(page, 'JSON As-Is', third)
   await page.getByRole('button', { name: 'Чат', exact: true }).click()
   await expect(page.locator('.chat-log p')).toHaveCount(0)

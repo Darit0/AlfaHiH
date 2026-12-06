@@ -34,8 +34,9 @@ function DurationBar({ step, scale, label }: { step: Step; scale: number; label:
   </span>
 }
 
-export function GraphPanel({ process, target, stepId, onSelect }: {
+export function GraphPanel({ process, target, problems, stepId, onSelect }: {
   process: ProcessView; target?: ScenarioPreview; stepId: string; onSelect: (id: string) => void
+  problems?: NonNullable<AnalysisView['result']>['problems']
 }) {
   const steps = stepsOf(process.graph)
   const after = new Map((target ? stepsOf(target.graph) : []).map(step => [step.step_id, step]))
@@ -46,8 +47,10 @@ export function GraphPanel({ process, target, stepId, onSelect }: {
     <ol>
       {steps.map(step => {
         const toBe = after.get(step.step_id)
+        const count = problems?.filter(problem => problem.step_ids.includes(step.step_id)).length ?? 0
         return <li key={step.step_id}><button className="step" aria-pressed={stepId === step.step_id} onClick={() => onSelect(step.step_id)}>
-          <span className="step-id">{step.step_id}</span><strong>{step.name}</strong>
+          <span className="step-id">{step.step_id}</span><strong>{step.name}
+            {count > 0 && <small className="signal-count">Сигналы As-Is · {count}</small>}</strong>
           <span><DurationBar step={step} scale={scale} label="As-Is"/>{toBe && <DurationBar step={toBe} scale={scale} label="To-Be"/>}</span>
         </button>
           {process.graph.edges.filter(edge => edge.source === step.step_id).map(edge =>
@@ -260,7 +263,7 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
     {(saveError || currentPreview?.error) && <p className="error" role="alert">{saveError || currentPreview?.error}</p>}
     <Metrics kpi={comparison.to_be} comparison={comparison}/>
     <div className="workspace">
-      <GraphPanel process={process} target={view} stepId={selected} onSelect={select}/>
+      <GraphPanel process={process} target={view} problems={analysis?.result?.problems} stepId={selected} onSelect={select}/>
       <section className="card details">
         {panel === 'context' ? <>
           <div className="row spread context-heading"><h2 ref={panelTitle} tabIndex={-1}>Условия сравнения</h2><button onClick={closePanel}>Закрыть</button></div>
