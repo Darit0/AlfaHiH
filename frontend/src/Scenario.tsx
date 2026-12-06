@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, errorMessage } from './api'
 import type { AnalysisView, Comparison, KPIResult, ProcessView, ScenarioEdit, ScenarioPreview, ScenarioView, StepOverride } from './contract'
 import { numberText as fmt, parametersOf, policy, stepsOf, technologies, type Step } from './model'
+import { applyTechnology, isManual, requiresControl, type TechnologyDraft } from './technology'
 
 const metrics = [
   ['cycle_minutes', 'Цикл на заявку', 'мин'],
@@ -114,8 +115,9 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
 }) {
   const steps = stepsOf(process.graph)
   const [selected, setSelected] = useState(steps.find(step => step.automation_policy === 'human_review')?.step_id ?? steps[0].step_id)
-  const [panel, setPanel] = useState<'details' | 'time' | 'context'>('details')
+  const [panel, setPanel] = useState<'details' | 'time' | 'technology' | 'context'>('details')
   const [stepDrafts, setStepDrafts] = useState<Record<string, StepDraft>>({})
+  const [decisions, setDecisions] = useState<Map<string, TechnologyDraft>>(() => new Map())
   const [context, setContext] = useState<ContextDraft>()
   const [resetContext, setResetContext] = useState(false)
   const [resetSteps, setResetSteps] = useState(false)
@@ -124,6 +126,7 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
   const [saveError, setSaveError] = useState('')
   const [notice, setNotice] = useState('')
   const editButton = useRef<HTMLButtonElement>(null)
+  const technologyButton = useRef<HTMLButtonElement>(null)
   const contextButton = useRef<HTMLButtonElement>(null)
   const panelTitle = useRef<HTMLHeadingElement>(null)
   const exportDialog = useRef<HTMLDialogElement>(null)
@@ -131,7 +134,8 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   useEffect(() => { if (panel !== 'details') panelTitle.current?.focus() }, [panel])
 
-  const dirty = resetContext || resetSteps || context !== undefined || Object.keys(stepDrafts).length > 0
+  const hasStepEdits = Object.keys(stepDrafts).length > 0 || decisions.size > 0
+  const dirty = resetContext || resetSteps || context !== undefined || hasStepEdits
   useEffect(() => { onDirty(dirty) }, [dirty, onDirty])
   const index = steps.findIndex(step => step.step_id === selected)
   const step = steps[index]
@@ -145,10 +149,22 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
       rationale: 'Ручная настройка длительности шага.',
     }
   }
-  const time = stepDrafts[selected] || {
+  const time = Object.hasOwn(stepDrafts, selected) ? stepDrafts[selected] : {
     processing: metricInput(existing(selected), 'processing'),
     waiting: metricInput(existing(selected), 'waiting'),
   }
+  const stored = resetSteps ? undefined : overrides.find(item => item.step_id === selected)
+  const technologyDraft: TechnologyDraft = decisions.get(selected) ?? {
+    technology: stored?.technology ?? existing(selected).technology,
+    rationale: stored?.rationale ?? '',
+    human_control: stored?.human_control ?? '',
+  }
+  const controlRequired = requiresControl(step.automation_policy, technologyDraft.technology)
+  const invalidDecision = steps.find(item => {
+    const draft = decisions.get(item.step_id)
+    return draft && (!draft.rationale.trim() ||
+      (requiresControl(item.automation_policy, draft.technology) && !draft.human_control.trim()))
+  })
   const effective = resetContext ? originals : saved.comparison.effective_context
   const contextValues = context || { monthly_volume: String(effective.monthly_volume), hourly_cost_rub: String(effective.hourly_cost_rub) }
   const volume = Number(contextValues.monthly_volume || originals.monthly_volume)
@@ -168,13 +184,16 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
       edit.comparison_context.hourly_cost_rub = rate
     }
   }
-  if (Object.keys(stepDrafts).length) {
+  if (hasStepEdits) {
     delete edit.reset_overrides
     const next = new Map((resetSteps ? [] : overrides).map(item => [item.step_id, item]))
     for (const [id, draft] of Object.entries(stepDrafts)) next.set(id, mergeTimes(existing(id), draft))
+    for (const [id, draft] of decisions) {
+      next.set(id, applyTechnology(next.get(id) ?? existing(id), draft))
+    }
     edit.step_overrides = [...next.values()]
   }
-  const key = dirty && !invalidStep && !invalidContext ? JSON.stringify(edit) : ''
+  const key = dirty && !invalidStep && !invalidDecision && !invalidContext ? JSON.stringify(edit) : ''
   useEffect(() => {
     if (!key) return
     const controller = new AbortController()
@@ -199,6 +218,7 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
     item.proposed_changes.operations?.some(operation => operation.step_id === selected))
 
   function clearDraft() {
+    setDecisions(new Map())
     setStepDrafts({}); setContext(undefined); setResetContext(false); setResetSteps(false)
     setPreview(undefined); setSaveError('')
   }
@@ -227,13 +247,19 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
   }
 
   function closePanel() {
+    const trigger = panel === 'technology' ? technologyButton : panel === 'time' ? editButton : contextButton
     setPanel('details')
-    requestAnimationFrame(() => (panel === 'time' ? editButton : contextButton).current?.focus())
+    requestAnimationFrame(() => trigger.current?.focus())
   }
 
   function updateTime(metric: Metric, update: Partial<MetricInput>) {
     setSaveError('')
     setStepDrafts(previous => ({ ...previous, [selected]: { ...time, [metric]: { ...time[metric], ...update } } }))
+  }
+
+  function updateTechnology(update: Partial<TechnologyDraft>) {
+    setSaveError('')
+    setDecisions(previous => new Map(previous).set(selected, { ...technologyDraft, ...update }))
   }
 
   function download() {
@@ -258,6 +284,7 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
       </div>
     </div>
     {dirty && <p role="status" className="muted">{invalidStep ? `Заполните время и обоснование · ${invalidStep[0].toUpperCase()}`
+      : invalidDecision ? `Проверьте обоснование технологии и контроль · ${invalidDecision.step_id.toUpperCase()}`
       : invalidContext ? 'Объём — целое число от 1, ставка — число от 0.' : currentPreview?.view ? 'Пересчитан предпросмотр'
       : currentPreview?.error ? 'Отображается сохранённый сценарий' : 'Пересчёт… Отображается сохранённый сценарий'}</p>}
     {(saveError || currentPreview?.error) && <p className="error" role="alert">{saveError || currentPreview?.error}</p>}
@@ -297,7 +324,7 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
                 const input = time[metric]
                 const label = metricLabels[metric]
                 if (metric === 'processing' && step.automation_policy === 'manual_only') return <p key={metric} className="muted">Работа фиксирована политикой ручного выполнения.</p>
-                const error = stepDrafts[selected] && timeError(input)
+                const error = Object.hasOwn(stepDrafts, selected) && timeError(input)
                 return <fieldset className="stack time-field" key={metric}><legend>{label}</legend>
                   <label>Режим · {label}<select value={input.mode} onChange={event => updateTime(metric, { mode: event.target.value as Mode, value: '' })}>
                     <option value="original">Исходное значение As-Is</option><option value="min">Прямые минуты</option><option value="factor">Коэффициент от As-Is</option>
@@ -313,6 +340,29 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
               })}
             </fieldset>
           </> : <button ref={editButton} onClick={() => setPanel('time')}>Изменить время</button>}
+          {panel === 'technology' ? <>
+            <div className="row spread"><h3 ref={panelTitle} tabIndex={-1}>Выбор технологии</h3><button onClick={closePanel}>Закрыть</button></div>
+            <fieldset className="stack" disabled={saving}>
+              <label>Технология<select value={technologyDraft.technology} onChange={event => {
+                const technology = event.target.value as TechnologyDraft['technology']
+                updateTechnology({ technology, rationale: technologyDraft.rationale === stored?.rationale ? '' : technologyDraft.rationale })
+              }}>
+                {(Object.entries(technologies) as [TechnologyDraft['technology'], string][])
+                  .filter(([value]) => step.automation_policy !== 'manual_only' || isManual(value))
+                  .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select></label>
+              <label>Обоснование технологии<textarea required value={technologyDraft.rationale}
+                aria-invalid={decisions.has(selected) && !technologyDraft.rationale.trim()}
+                onChange={event => updateTechnology({ rationale: event.target.value })}/></label>
+              <label>Кто и как подтверждает результат{controlRequired ? ' (обязательно)' : ' (при необходимости)'}
+                <textarea required={controlRequired} value={technologyDraft.human_control}
+                  aria-invalid={decisions.has(selected) && controlRequired && !technologyDraft.human_control.trim()}
+                  onChange={event => updateTechnology({ human_control: event.target.value })}/>
+              </label>
+              {view.assumptions.some(item => item.step_id === selected) &&
+                <p className="muted">Проверьте, подходят ли этому решению текущие допущения о времени.</p>}
+            </fieldset>
+          </> : <button ref={technologyButton} onClick={() => setPanel('technology')}>Изменить технологию</button>}
           <div className="row nav-steps">
             <button disabled={index === 0} onClick={() => select(steps[index - 1].step_id)}>Предыдущий</button>
             <button disabled={index === steps.length - 1} onClick={() => select(steps[index + 1].step_id)}>Следующий</button>
