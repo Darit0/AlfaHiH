@@ -93,9 +93,21 @@ LABEL_COVERAGE = (r"(?:(?:достаточн\w*|репрезентативн\w*|
                   r"(?:выборк\w*|пример\w*|истори\w*|архив\w*|данн\w*)|"
                   r"покрыва\w*\s+(?:\w+\s+){0,2}(?:все|кажд\w+)\s+(?:\w+\s+)?(?:категори\w*|класс\w*|рубри\w*)|"
                   r"representative\s+(?:history|dataset|examples))")
-CLASS_COUNTS = (r"(?:(?:по|для)\s+кажд\w+\s+(?:категори\w*|класс\w*|рубри\w*)\s+"
-                r"(?:(?:есть|не менее|как минимум|от)\s+)?\d[\d \u00a0]*\s+(?:случа\w*|запис\w*|пример\w*))")
+PER_CLASS = (r"(?:по|для)\s+кажд\w+\s+(?:категори\w*|класс\w*|рубри\w*)\s+"
+             r"(?:(?:есть|по|не менее|как минимум|от)\s+)?")
+EXAMPLE_UNIT = r"(?:случа\w*|запис\w*|пример\w*)"
+CLASS_COUNTS = rf"{PER_CLASS}\d[\d \u00a0\u202f]*\s+{EXAMPLE_UNIT}"
+ZERO_OR_ONE = r"(?:[01]|ноль|один|одна|одному|одной|единственн\w*)"
+UNSPLITTABLE_CLASS = (rf"(?:{PER_CLASS}(?:(?:всего|только)\s+)?{ZERO_OR_ONE}\s+{EXAMPLE_UNIT}|"
+                      rf"{ZERO_OR_ONE}\s+{EXAMPLE_UNIT}\s+на\s+(?:кажд\w+\s+)?(?:класс|категорию|рубрику)\b)")
 HOLDOUT = r"(?:отложенн\w*\s+выборк\w*|hold[- ]?out\s+(?:set|sample))"
+READY = r"(?:выделен\w*|собран\w*|подготовлен\w*|сформирован\w*|доступн\w*|готова|не\s?пуст\w*|есть|available|ready)"
+HOLDOUT_SIZE = rf"(?:(?:содержит|включает)\s+)?[1-9]\d*(?:[ \u00a0\u202f]\d{{3}})*\s+{EXAMPLE_UNIT}"
+READY_HOLDOUT = (rf"(?:{HOLDOUT}\s+(?:уже\s+|is\s+)?{READY}|{READY}\s+(?:отдельн\w*\s+)?{HOLDOUT}|"
+                 rf"{HOLDOUT}\s*[:—-]?\s*{HOLDOUT_SIZE})")
+EMPTY = rf"(?:пуст\w*|(?:содержит\s+|включает\s+)?(?:0|ноль)\s+{EXAMPLE_UNIT}|empty|0\s+(?:records|examples))"
+EMPTY_HOLDOUT = re.compile(rf"\b(?:{EMPTY}\s+{HOLDOUT}|{HOLDOUT}\s*[,:\-—]?\s*"
+                           rf"(?:(?:уже\s+)?{READY},\s*(?:но\s+)?)?(?:в\s+ней\s+)?(?:пока\s+|is\s+)?{EMPTY})")
 SENIOR = r"старш\w+\s+специалист\w*"
 REVIEW = r"(?:проверя\w*|перепроверя\w*|подтвержда\w*|сверя\w*)"
 SENIOR_REVIEW = rf"(?:{SENIOR}\s+{REVIEW}|{REVIEW}\s+{SENIOR})"
@@ -165,15 +177,22 @@ def step_evidence(step: dict) -> StepEvidence | None:
             if status(FREE_TEXT) == "present":
                 reviewer = "Старший специалист" if source_status(fields[0], SENIOR_REVIEW) == "present" else None
                 coverage = status(LABEL_COVERAGE)
-                checked_distribution = (coverage in {"present", "unmentioned"}
-                                        and status(CLASS_COUNTS) == status(HOLDOUT) == "present")
-                if status(LABELED_HISTORY) == "present" and (coverage == "present" or checked_distribution):
+                holdout_text = next((field for field in fields if re.search(HOLDOUT, field)), "")
+                ready_holdout = (source_status(holdout_text, HOLDOUT) == "present"
+                                 and source_status(holdout_text, READY_HOLDOUT) == "present"
+                                 and not EMPTY_HOLDOUT.search(holdout_text))
+                # A singleton class cannot contribute independent training and validation examples.
+                coverage_supported = (coverage == "present" and (not holdout_text or ready_holdout)
+                                      or coverage == "unmentioned" and ready_holdout and status(CLASS_COUNTS) == "present")
+                if (status(LABELED_HISTORY) == "present" and coverage_supported
+                        and status(UNSPLITTABLE_CLASS) not in {"present", "possible"}):
                     return StepEvidence("labeled_classification",
                                         "В описании шага свободный текст относят к категориям. Указана размеченная "
                                         "история с охватом категорий для проверки классификатора.", reviewer)
                 return StepEvidence("text_classification",
                                     "В описании шага свободный текст относят к категориям. "
-                                    "Пригодность размеченной истории для обучения ещё нужно проверить.", reviewer)
+                                    "Уточните число размеченных примеров по классам и наличие отдельной "
+                                    "непустой выборки для проверки.", reviewer)
             if kind == "other":
                 return StepEvidence(None, "Уточните, определяется ли категория по коду, по смыслу текста или другим способом.")
 

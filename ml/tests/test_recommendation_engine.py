@@ -207,6 +207,29 @@ class RecommendationEngineAcceptance(unittest.TestCase):
             self.assert_technology("other", "Операция Х", description, technology, policy="human_review")
         self.assert_technology("other", "Операция Х", text, None, policy="manual_only")
 
+    def test_classifier_needs_evidence_for_training_and_validation(self):
+        task = "Специалист читает свободный текст и выбирает категорию. Архив размечен. "
+        for evidence in (
+            "Для каждого класса есть 1 пример. Отложенная выборка пуста.",
+            "История покрывает все классы. Для каждого класса есть 1 пример. Отложенная выборка выделена.",
+            "Для каждой категории 0 записей. Отложенная выборка выделена.",
+            "По каждому классу есть 700 записей. Отложенная выборка пуста.",
+            "По каждому классу есть 700 записей. Отложенная выборка содержит 0 примеров.",
+            "По каждому классу есть 700 записей. Отложенная выборка.",
+            "История покрывает все классы. Отложенная выборка будет выделена.",
+            "История покрывает все классы. Отложенная выборка выделена, но пуста.",
+            "История покрывает все классы. Отложенная выборка есть, но в ней 0 примеров.",
+        ):
+            self.assert_technology("other", "Разбор обращения", task + evidence,
+                                   Technology.LLM_ASSISTANT, policy="human_review")
+        for evidence in (
+            "По каждой категории не менее 2 000 случаев. Отдельная отложенная выборка уже выделена.",
+            "По каждому классу есть 700 записей. Отложенная выборка содержит 150 примеров.",
+            "История покрывает все классы.",
+        ):
+            self.assert_technology("other", "Разбор обращения", task + evidence,
+                                   Technology.CLASSIC_ML, policy="human_review")
+
     def test_explicit_image_source_is_distinct_from_absence_and_plans(self):
         cases = (
             ("Значения сверяют с фотографиями оригиналов. Электронных полей нет.", Technology.OCR_LLM_HUMAN_REVIEW),
