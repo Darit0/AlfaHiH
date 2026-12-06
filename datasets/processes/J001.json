@@ -1,0 +1,77 @@
+{
+  "process_id": "J001",
+  "name": "Обработка внутреннего обращения со сложным решением",
+  "description": "Новый линейный процесс с разными ограничениями на автоматизацию.",
+  "monthly_volume": 600,
+  "hourly_cost_rub": 1350,
+  "steps": [
+    {
+      "step_id": "a",
+      "name": "Приём обращения",
+      "role": "Оператор",
+      "action_type": "data_entry",
+      "processing_min": 9,
+      "waiting_min": 20,
+      "error_rate": 0.04,
+      "automation_policy": "allow",
+      "next_steps": [
+        "b"
+      ],
+      "description": "Стандартная форма"
+    },
+    {
+      "step_id": "b",
+      "name": "Категоризация текста",
+      "role": "Специалист",
+      "action_type": "document_analysis",
+      "processing_min": 14,
+      "waiting_min": 25,
+      "error_rate": 0.09,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "c"
+      ],
+      "description": "Неструктурированный текст; ошибки маршрутизации имеют последствия"
+    },
+    {
+      "step_id": "c",
+      "name": "Сверка идентификаторов",
+      "role": "Специалист",
+      "action_type": "rule_check",
+      "processing_min": 8,
+      "waiting_min": 6,
+      "error_rate": 0.03,
+      "automation_policy": "allow",
+      "next_steps": [
+        "d"
+      ],
+      "description": "Есть полный справочник кодов и фиксированные правила"
+    },
+    {
+      "step_id": "d",
+      "name": "Решение по исключению",
+      "role": "Ответственный сотрудник",
+      "action_type": "expert_judgment",
+      "processing_min": 17,
+      "waiting_min": 75,
+      "error_rate": 0.02,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "e"
+      ],
+      "description": "Решение должно оставаться за человеком"
+    },
+    {
+      "step_id": "e",
+      "name": "Ответ заявителю",
+      "role": "Оператор",
+      "action_type": "notification",
+      "processing_min": 6,
+      "waiting_min": 10,
+      "error_rate": 0.02,
+      "automation_policy": "allow",
+      "next_steps": [],
+      "description": "Шаблонное уведомление"
+    }
+  ]
+}

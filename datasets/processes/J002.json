@@ -1,0 +1,49 @@
+{
+  "process_id": "J002",
+  "name": "Оптимизированная проверка структурированного запроса",
+  "description": "Проверяет способность обоснованно предложить не менять хорошо оптимизированный процесс.",
+  "monthly_volume": 500,
+  "hourly_cost_rub": 1000,
+  "steps": [
+    {
+      "step_id": "x",
+      "name": "Валидация JSON",
+      "role": "Сервис",
+      "action_type": "rule_check",
+      "processing_min": 0.2,
+      "waiting_min": 0.0,
+      "error_rate": 0.001,
+      "automation_policy": "allow",
+      "next_steps": [
+        "y"
+      ],
+      "description": "Строгая схема и контроль типов"
+    },
+    {
+      "step_id": "y",
+      "name": "Сопоставление с реестром",
+      "role": "Сервис",
+      "action_type": "data_lookup",
+      "processing_min": 0.5,
+      "waiting_min": 0.2,
+      "error_rate": 0.001,
+      "automation_policy": "allow",
+      "next_steps": [
+        "z"
+      ],
+      "description": "API; задержка обусловлена сетью"
+    },
+    {
+      "step_id": "z",
+      "name": "Ручное утверждение исключения",
+      "role": "Сотрудник",
+      "action_type": "approval",
+      "processing_min": 1.0,
+      "waiting_min": 2.0,
+      "error_rate": 0.002,
+      "automation_policy": "manual_only",
+      "next_steps": [],
+      "description": "Ответственность и контроль"
+    }
+  ]
+}
