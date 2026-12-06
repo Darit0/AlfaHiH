@@ -152,8 +152,9 @@ test('P09: P003, причины отсутствия улучшений и сц�
 test('P10, P14, P15: политики и независимые гипотезы в анализе', async ({ page }, info) => {
   await start(page)
   await analyze(page)
-  await expect(page.getByText(/OCR и LLM с проверкой человеком/)).toBeVisible()
-  await expect(page.getByText(/извлечённые поля и комплектность по исходным документам/)).toBeVisible()
+  const documentProposal = page.locator('article').filter({ has: page.getByText('S2 · Правила и API', { exact: true }) })
+  await expect(documentProposal).toContainText('проверка комплектности')
+  await expect(documentProposal).toContainText('вручную подтверждает результат')
   await expect(page.getByText('Гипотеза ожидания · S2:', { exact: true })).toBeVisible()
   await fromAnalysis(page)
   await row(page, 's4').click()

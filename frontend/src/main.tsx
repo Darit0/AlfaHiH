@@ -295,6 +295,8 @@ function App() {
 function evidenceLabel(key: string) {
   const labels: Record<string, string> = {
     processing_min: 'Работа, мин', waiting_min: 'Ожидание, мин', error_rate: 'Доля ошибок',
+    monthly_volume: 'Объём, заявок/мес.', monthly_labor_hours: 'Нагрузка, ч/мес.',
+    monthly_review_threshold_hours: 'Порог исследования нагрузки, ч/мес.',
     active_threshold_min: 'Порог работы, мин', waiting_threshold_min: 'Порог ожидания, мин', error_rate_threshold: 'Порог доли ошибок',
     threshold_min: 'Порог, мин', threshold: 'Порог', waiting_to_active_ratio: 'Порог отношения ожидания к работе',
     waiting_to_active_ratio_threshold: 'Порог отношения ожидания к работе', processing_factor_for_pilot: 'Коэффициент работы для пилота',

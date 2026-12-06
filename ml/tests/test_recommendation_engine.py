@@ -12,6 +12,7 @@ from app.domain.services.calculator import calculate, parameters
 from app.domain.services.graph_validator import validate_process
 from app.domain.services.validation import DATASETS
 from ml.analysis.recommendation_engine import analyze
+from ml.analysis.rules import analyze as analyze_rules
 from app.schemas import Technology
 
 
@@ -81,6 +82,51 @@ def repeated_notice(step_id, processing):
 
 
 class RecommendationEngineAcceptance(unittest.TestCase):
+    def test_both_providers_choose_document_tools_from_the_source(self):
+        examples = (
+            ("Сканы отсутствуют. Все поля в структурированной таблице.", Technology.RULES_API),
+            ("Работаем без сканов, данные приходят из API.", Technology.RULES_API),
+            ("Обрабатываем формы через API без сканирования.", Technology.RULES_API),
+            ("Поля перепечатывают со сканов, результаты сверяет специалист.", Technology.OCR_LLM_HUMAN_REVIEW),
+            ("Получаем сканы документов. Возможны ошибки при сверке.", Technology.OCR_LLM_HUMAN_REVIEW),
+            ("Проверяем документы в PDF.", None),
+            ("Только текстовый PDF. Сканы документов не требуются.", None),
+            ("При необходимости возможна обработка сканов.", None),
+            ("Документы принимают без сканирования.", None),
+            ("Изучаем неструктурированные документы.", None),
+            ("Получена неструктурированная таблица.", None),
+            ("Таблица не структурирована.", None),
+            ("Неизвестно, приходят ли сканы.", None),
+            ("Доступны сканы и таблица полей.", None),
+        )
+        for provider in (analyze_rules, analyze):
+            for description, expected in examples:
+                with self.subTest(provider=provider.__module__, description=description):
+                    source = linear(step("docs", "document_analysis", processing=18,
+                                         description=description, automation_policy="human_review"))
+                    result = provider(request_for(source))
+                    if expected is None:
+                        self.assertFalse(result.recommendations)
+                        self.assertIn("Уточните", result.problems[0].description)
+                    else:
+                        self.assertEqual([r.technology for r in result.recommendations], [expected])
+                        recommendation = result.recommendations[0]
+                        self.assertTrue(recommendation.human_control)
+                        self.assertTrue(recommendation.limitations)
+                        self.assertIn("В описании", recommendation.reasoning)
+
+    def test_short_step_can_be_material_workload_without_an_automation_proposal(self):
+        source = linear(step("entry", "data_entry", processing=4, description="Ввод полей из формы."))
+        source["monthly_volume"] = 20000
+        for provider in (analyze_rules, analyze):
+            with self.subTest(provider=provider.__module__):
+                result = provider(request_for(source))
+                self.assertFalse(result.recommendations)
+                [signal] = result.problems
+                self.assertEqual(signal.type, "monthly_workload")
+                self.assertEqual(signal.evidence["monthly_volume"], 20000)
+                self.assertAlmostEqual(signal.evidence["monthly_labor_hours"], 1333.33, delta=0.01)
+
     def test_orders_equal_applicability_by_active_contribution(self):
         source = linear(
             repeated_notice("small-notice", 16),

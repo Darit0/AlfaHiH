@@ -13,8 +13,9 @@ from app.schemas import (
     Recommendation,
     Technology,
 )
+from ml.analysis.evidence import ACTIVE_MIN, WORKLOAD_REVIEW_HOURS, add_workload_evidence, document_evidence
 
-ACTIVE_THRESHOLD_MIN = 5
+ACTIVE_THRESHOLD_MIN = ACTIVE_MIN
 WAITING_THRESHOLD_MIN = 30
 WAITING_TO_ACTIVE_RATIO = 2
 ERROR_THRESHOLD = 0.05
@@ -22,6 +23,7 @@ PILOT_PROCESSING_FACTOR = 0.9
 PILOT_WAITING_FACTOR = 0.9
 
 CRITERIA = {
+    "monthly_review_threshold_hours": WORKLOAD_REVIEW_HOURS,
     "active_threshold_min": ACTIVE_THRESHOLD_MIN,
     "waiting_threshold_min": WAITING_THRESHOLD_MIN,
     "waiting_to_active_ratio": WAITING_TO_ACTIVE_RATIO,
@@ -96,7 +98,7 @@ OPTIONS = {
 }
 
 
-def get_signals(step: dict[str, Any]) -> list[Problem]:
+def get_signals(step: dict[str, Any], volume: int) -> list[Problem]:
     processing = step["processing_min"]
     waiting = step["waiting_min"]
     error_rate = step.get("error_rate")
@@ -131,7 +133,7 @@ def get_signals(step: dict[str, Any]) -> list[Problem]:
                 f"Частота ошибок {error_rate:.1%}. Перед изменением нужно уточнить типы и причины ошибок.",
             )
         )
-    return [
+    problems = [
         Problem(
             id=f"{step['step_id']}:{signal_type}",
             step_ids=[step["step_id"]],
@@ -143,6 +145,8 @@ def get_signals(step: dict[str, Any]) -> list[Problem]:
         for triggered, signal_type, severity, evidence, description in checks
         if triggered
     ]
+    add_workload_evidence(step, volume, problems)
+    return problems
 
 
 def select_option(step: dict[str, Any], signals: dict[str, Problem]) -> Option | None:
@@ -152,6 +156,12 @@ def select_option(step: dict[str, Any], signals: dict[str, Problem]) -> Option |
         or step["role"].strip().casefold() in {"сервис", "service"}
     ):
         return None
+    if step["action_type"] == "document_analysis":
+        evidence = document_evidence(step.get("description", ""))
+        if evidence.technology == Technology.RULES_API:
+            return OPTIONS["rule_check"]
+        if evidence.technology is None:
+            return None
     if step["action_type"] == "reporting":
         context = f"{step['name']} {step.get('description', '')}".casefold()
         if not any(term in context for term in ("текст", "комментар", "comment", "narrative")):
@@ -178,6 +188,11 @@ def suggest(step: dict[str, Any], problems: list[Problem]) -> Recommendation | N
 
     if option is not None:
         technology = option.technology
+        active = signals["active_time"].evidence
+        rationale.append(f"Шаг занимает {active['processing_min']:g} мин на заявку "
+                         f"при объёме {active['monthly_volume']:g} в месяц.")
+        if step["action_type"] == "document_analysis":
+            rationale.append(document_evidence(step.get("description", "")).explanation)
         rationale.append(option.reasoning)
         addressed.append(signals["active_time"].id)
         limitations.append(option.limitation)
@@ -241,7 +256,7 @@ def analyze(request: AnalysisRequest) -> AnalysisResult:
     problems: list[Problem] = []
     recommendations: list[Recommendation] = []
     for step in steps:
-        signals = get_signals(step)
+        signals = get_signals(step, request.source_data["monthly_volume"])
         problems.extend(signals)
         if "update_step" in request.allowed_operations:
             proposal = suggest(step, signals)

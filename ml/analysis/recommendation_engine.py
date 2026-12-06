@@ -6,14 +6,15 @@ from typing import Any
 from app.schemas import (
     AnalysisRequest, AnalysisResult, GraphPatch, PatchOperation, Problem, Recommendation, Technology,
 )
+from ml.analysis.evidence import ACTIVE_MIN, WORKLOAD_REVIEW_HOURS, add_workload_evidence, document_evidence
 
-ACTIVE_MIN = 5
 ACTIVE_SHARE = 0.15
 WAITING_MIN = 30
 WAITING_SHARE = 0.15
 ERROR_RATE = 0.05
 
 CRITERIA = {
+    "monthly_review_threshold_hours": WORKLOAD_REVIEW_HOURS,
     "active_threshold_min": ACTIVE_MIN,
     "active_share_threshold": ACTIVE_SHARE,
     "waiting_threshold_min": WAITING_MIN,
@@ -96,14 +97,6 @@ PILOTS = {
         probabilistic=True,
     ),
 }
-DOCUMENT_CHECKLIST = Pilot(
-    Technology.RULES_API, ("комплект", "полнот", "checklist", "completeness"),
-    "Если перечень обязательных документов формализован и типы документов уже известны, "
-    "проверить наличие по чек-листу. Проверка содержания и итоговое решение остаются за сотрудником.",
-    "Исключения и неверная маркировка могут дать ложный результат проверки комплектности.",
-    "комплектность по оригиналам и содержание документов",
-    "Отдельно замерить проверку наличия, сверку содержания и обработку исключений.",
-)
 
 
 def fraction(value: float, total: float) -> float:
@@ -155,21 +148,24 @@ def recommend(step: dict[str, Any], active: Problem, position: int) -> tuple[Ran
 
     description = step.get("description", "").casefold()
     has_marker = any(term in description for term in pilot.markers)
-    if not has_marker and step["action_type"] == "document_analysis":
-        pilot = DOCUMENT_CHECKLIST
-        has_marker = any(term in description for term in pilot.markers)
-        if not has_marker:
+    basis_text = "описание содержит подходящий признак" if has_marker else "основание ограничено типом действия"
+    if step["action_type"] == "document_analysis":
+        evidence = document_evidence(description)
+        if evidence.technology is None:
             return None
+        if evidence.technology == Technology.RULES_API:
+            pilot = PILOTS["rule_check"]
+        has_marker = True
+        basis_text = evidence.explanation
     if pilot.probabilistic and not has_marker:
         return None
 
     applicability, risk = (1, 2) if pilot.probabilistic else (2, 1)
     basis = 2 if has_marker else 1
     share = active.evidence["share"]
-    source = "описание содержит подходящий признак" if has_marker else "основание ограничено типом действия"
     reasoning = (
         f"Условный пилот для шага типа {step['action_type']}. "
-        f"Доля работы {share:.1%}, применимость {applicability}, основание {basis} ({source}), риск {risk}. "
+        f"Доля работы {share:.1%}, применимость {applicability}, основание {basis} ({basis_text}), риск {risk}. "
         f"{pilot.prerequisite} {pilot.measurement} Для сравнения используются исходные времена."
     )
     control = {}
@@ -196,6 +192,7 @@ def analyze(request: AnalysisRequest) -> AnalysisResult:
     candidates: list[tuple[Rank, Recommendation]] = []
     for position, step in enumerate(steps):
         signals = diagnose(step, active_total, waiting_total)
+        add_workload_evidence(step, request.source_data["monthly_volume"], signals)
         problems.extend(signals)
         active = next((signal for signal in signals if signal.type == "active_time"), None)
         if active is not None and "update_step" in request.allowed_operations:
