@@ -64,6 +64,33 @@ WAITING_FROM_ACTIVE = re.compile(
     r"(?:active (?:time|work)|processing time)",
     re.IGNORECASE,
 )
+FASTER_PROCESSING = re.compile(
+    r"(?:сверк|обработк|проверк|ввод|работ|выполн|операци|processing|review|active work)\w*"
+    r"[^.;]{0,35}(?:быстрее|ускор|меньше времени|сократ|faster|quicker)"
+    r"|(?:ускор\w*|быстр\w*) (?:ручн\w+ )?(?:сверк|обработк|проверк|ввод|работ)\w*", re.I,
+)
+QUEUE_REDUCTION = re.compile(
+    r"(?:очеред|ожидани|waiting|queue)\w*[^.;]{0,30}(?:сократ|сокращ|уменьш|сниз|снижа|короче|shorter|decreas)"
+    r"|(?:сокращ|уменьш|сниж)\w* (?:времени )?(?:очеред|ожидани)\w*", re.I,
+)
+QUEUE_MECHANISM = re.compile(
+    r"(?:кажд\w+|раз в|раза в) (?:\d+ )?(?:час|смен|день|минут)\w*"
+    r"|\b(?:ежечасн|почасов)\w*"
+    r"|(?:раньше|до начала|(?:более )?ранн\w*)[^.;]{0,25}(?:окн|пакет|рейс|отправк)"
+    r"|(?:earlier|next) (?:batch|dispatch|window)|(?:hourly|daily) (?:batch|dispatch|triage)", re.I,
+)
+
+
+def waiting_depends_only_on_processing(reason: str) -> bool:
+    clauses = re.split(r"[.;!?]|\b(?:но|однако|but)\b", reason, flags=re.I)
+    if any(QUEUE_MECHANISM.search(clause) and not re.search(
+            r"\b(?:не (?:попад|успев|меня|буд|разбира)|неизменн|без изменени|cannot|unchanged)", clause, re.I)
+           for clause in clauses):
+        return False
+    if _explicit_violation(WAITING_FROM_ACTIVE, reason):
+        return True
+    return bool(FASTER_PROCESSING.search(reason) and QUEUE_REDUCTION.search(reason)
+                and re.search(r"поэтому|потому что|так как|за сч[её]т|благодаря|значит|because|therefore", reason, re.I))
 
 
 def overrides_from_operations(operations: list[dict]) -> list[dict]:
@@ -150,9 +177,6 @@ def _apply_override(original: dict, step: dict, override: dict) -> None:
                               "Укажите роль проверяющего или способ подтверждения результата до передачи дальше.",
                               detail)
 
-    if _explicit_violation(WAITING_FROM_ACTIVE, override.get("waiting_assumption", "")):
-        raise DomainError("WAITING_ASSUMPTION_REQUIRED", "Опишите самостоятельную причину изменения ожидания.", detail)
-
     for metric in ("processing", "waiting"):
         field = f"{metric}_min"
         factor = f"{metric}_factor"
@@ -160,6 +184,10 @@ def _apply_override(original: dict, step: dict, override: dict) -> None:
             step[field] = override[field]
         elif factor in override and override[factor] != 1:
             step[field] = number(Decimal(str(original[field])) * Decimal(str(override[factor])))
+    if step["waiting_min"] < original["waiting_min"] and waiting_depends_only_on_processing(
+            override["waiting_assumption"]):
+        raise DomainError("WAITING_ASSUMPTION_REQUIRED",
+                          "Укажите, что изменит очередь: например, частоту разбора или окно отправки.", detail)
     if policy == "manual_only":
         if step["processing_min"] != original["processing_min"]:
             raise DomainError("MANUAL_TIME_FIXED", "Активное время ручного шага должно сохраняться.", detail)

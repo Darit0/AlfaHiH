@@ -386,6 +386,7 @@ export function Scenario({ process, saved, analysis, selected, onSelect, onSave,
                   {input.mode !== 'original' && <>
                     <label>Значение · {label}<input type="number" min="0" step="any" value={input.value}
                       onChange={event => updateTime(metric, { value: event.target.value })}/></label>
+                    {metric === 'waiting' && <small>Что изменится в очереди? Например, заявки станут разбирать каждый час или они попадут в более раннее окно отправки.</small>}
                     <label>Обоснование · {label}<textarea value={input.reason} aria-invalid={!!error && !input.reason.trim()}
                       aria-describedby={error ? `error-${metric}` : undefined} onChange={event => updateTime(metric, { reason: event.target.value })}/></label>
                     {error && <span className="field-error" id={`error-${metric}`}>{error}</span>}
