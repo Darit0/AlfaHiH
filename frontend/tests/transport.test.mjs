@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { api, streamChat } from '../src/api.ts'
+import { api, isStaleScenario, streamChat } from '../src/api.ts'
 
 const body = { message: 'Что изменилось на S2?' }
 
@@ -105,4 +105,12 @@ test('SSE: повтор без opt-in только после отказа ст�
     await assert.rejects(streamChat('/test', request, signal, () => {}), /HTTP 422/)
     assert.equal(submitted.length, attempts)
   }
+})
+
+test('REST передаёт версию предпросмотра и различает конфликт сохранения', async context => {
+  context.mock.method(globalThis, 'fetch', async (_, options) => {
+    assert.equal(options.headers['X-Scenario-Revision'], 'revision-before-edit')
+    return Response.json({error: {code: 'SCENARIO_STALE', message: 'Данные изменились.'}}, {status: 409})
+  })
+  await assert.rejects(api('/scenarios/example', 'PATCH', {}, undefined, 'revision-before-edit'), isStaleScenario)
 })

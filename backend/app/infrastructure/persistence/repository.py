@@ -16,7 +16,7 @@ class Repository:
         self.session = session
 
     def _required(self, model, id: UUID, *, lock: bool = False):
-        item = self.session.get(model, id, with_for_update=lock or None)
+        item = self.session.get(model, id, with_for_update=lock or None, populate_existing=lock)
         if item is None:
             raise DomainError("NOT_FOUND", "Запрошенный объект не найден.", status=404)
         return item
@@ -86,6 +86,14 @@ class Repository:
                     completed_at=datetime.now(timezone.utc))
         )
         self.session.commit()
+
+    def list_scenarios(self, process_id: UUID) -> list[dict]:
+        query = (
+            select(Scenario.id, Scenario.name, Scenario.updated_at)
+            .where(Scenario.process_id == process_id)
+            .order_by(Scenario.updated_at.desc(), Scenario.id.desc())
+        )
+        return [dict(row) for row in self.session.execute(query).mappings()]
 
     def get_scenario(self, id: UUID, *, lock: bool = False) -> ScenarioSnapshot:
         return self._scenario(self._required(Scenario, id, lock=lock))

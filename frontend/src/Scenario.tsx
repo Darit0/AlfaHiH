@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, errorMessage } from './api'
+import { api, errorMessage, isStaleScenario } from './api'
 import { WorkloadGoal } from './WorkloadGoal'
 import type { AnalysisView, Comparison, KPIResult, ProcessView, ScenarioEdit, ScenarioPreview, ScenarioView, StepOverride } from './contract'
 import { numberText as fmt, parametersOf, policy, stepsOf, technologies, type Step } from './model'
@@ -73,7 +73,7 @@ export function StepIdentity({ step, index, total }: { step: Step; index: number
 type Mode = 'original' | 'min' | 'factor'
 type Metric = 'processing' | 'waiting'
 type MetricInput = { mode: Mode; value: string; reason: string }
-type StepDraft = { processing: MetricInput; waiting: MetricInput }
+type StepDraft = Partial<Record<Metric, MetricInput>>
 type ContextDraft = { monthly_volume: string; hourly_cost_rub: string }
 const metricLabels = { processing: 'Работа', waiting: 'Ожидание' }
 const timeMetrics = ['processing', 'waiting'] as const
@@ -98,10 +98,12 @@ function timeError(draft: MetricInput) {
 function mergeTimes(existing: StepOverride, draft: StepDraft) {
   const updated = { ...existing }
   for (const metric of timeMetrics) {
+    const input = draft[metric]
+    if (!input) continue
     delete updated[`${metric}_min`]
     delete updated[`${metric}_factor`]
     delete updated[`${metric}_assumption`]
-    const { mode, value, reason } = draft[metric]
+    const { mode, value, reason } = input
     if (mode !== 'original') {
       updated[`${metric}_${mode}`] = Number(value)
       updated[`${metric}_assumption`] = reason.trim()
@@ -110,16 +112,17 @@ function mergeTimes(existing: StepOverride, draft: StepDraft) {
   return updated
 }
 
-export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal }: {
+export function Scenario({ process, saved, analysis, selected, onSelect, onSave, onDirty, onOriginal }: {
   process: ProcessView; saved: ScenarioView; analysis?: AnalysisView; onSave: (value: ScenarioView) => void;
-  onDirty: (dirty: boolean) => void; onOriginal: () => void
+  selected: string; onSelect: (id: string) => void; onDirty: (dirty: boolean) => void; onOriginal: () => void
 }) {
   const steps = stepsOf(process.graph)
-  const [selected, setSelected] = useState(steps.find(step => step.automation_policy === 'human_review')?.step_id ?? steps[0].step_id)
+  const [stale, setStale] = useState(false)
+  const [reloaded, setReloaded] = useState(false)
   const [panel, setPanel] = useState<'details' | 'time' | 'technology' | 'context'>('details')
   const [stepDrafts, setStepDrafts] = useState<Record<string, StepDraft>>({})
-  const [decisions, setDecisions] = useState<Map<string, TechnologyDraft>>(() => new Map())
-  const [context, setContext] = useState<ContextDraft>()
+  const [decisions, setDecisions] = useState<Map<string, Partial<TechnologyDraft>>>(() => new Map())
+  const [context, setContext] = useState<Partial<ContextDraft>>()
   const [resetContext, setResetContext] = useState(false)
   const [resetSteps, setResetSteps] = useState(false)
   const [preview, setPreview] = useState<{ key: string; view?: ScenarioView; error?: string }>()
@@ -150,28 +153,34 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
       rationale: 'Ручная настройка длительности шага.',
     }
   }
-  const time = Object.hasOwn(stepDrafts, selected) ? stepDrafts[selected] : {
+  const time = {
     processing: metricInput(existing(selected), 'processing'),
     waiting: metricInput(existing(selected), 'waiting'),
+    ...stepDrafts[selected],
   }
   const stored = resetSteps ? undefined : overrides.find(item => item.step_id === selected)
-  const technologyDraft: TechnologyDraft = decisions.get(selected) ?? {
-    technology: stored?.technology ?? existing(selected).technology,
-    rationale: stored?.rationale ?? '',
-    human_control: stored?.human_control ?? '',
+  function technologyFor(id: string): TechnologyDraft {
+    const override = resetSteps ? undefined : overrides.find(item => item.step_id === id)
+    return {
+      technology: override?.technology ?? existing(id).technology,
+      rationale: override?.rationale ?? '',
+      human_control: override?.human_control ?? '',
+      ...decisions.get(id),
+    }
   }
+  const technologyDraft = technologyFor(selected)
   const controlRequired = requiresControl(step.automation_policy, technologyDraft.technology)
   const invalidDecision = steps.find(item => {
-    const draft = decisions.get(item.step_id)
-    return draft && (!draft.rationale.trim() ||
+    const draft = technologyFor(item.step_id)
+    return decisions.has(item.step_id) && (!draft.rationale.trim() ||
       (requiresControl(item.automation_policy, draft.technology) && !draft.human_control.trim()))
   })
   const effective = resetContext ? originals : saved.comparison.effective_context
-  const contextValues = context || { monthly_volume: String(effective.monthly_volume), hourly_cost_rub: String(effective.hourly_cost_rub) }
+  const contextValues = { monthly_volume: String(effective.monthly_volume), hourly_cost_rub: String(effective.hourly_cost_rub), ...context }
   const volume = Number(contextValues.monthly_volume || originals.monthly_volume)
   const rate = Number(contextValues.hourly_cost_rub || originals.hourly_cost_rub)
   const invalidContext = !!context && (!Number.isInteger(volume) || volume < 1 || !Number.isFinite(rate) || rate < 0)
-  const invalidStep = Object.entries(stepDrafts).find(([, draft]) => timeMetrics.some(metric => timeError(draft[metric])))
+  const invalidStep = Object.entries(stepDrafts).find(([, draft]) => Object.values(draft).some(input => timeError(input)))
   const edit: ScenarioEdit = {}
   if (resetSteps) edit.reset_overrides = true
   if (resetContext) edit.reset_context = true
@@ -189,21 +198,25 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
     delete edit.reset_overrides
     const next = new Map((resetSteps ? [] : overrides).map(item => [item.step_id, item]))
     for (const [id, draft] of Object.entries(stepDrafts)) next.set(id, mergeTimes(existing(id), draft))
-    for (const [id, draft] of decisions) {
-      next.set(id, applyTechnology(next.get(id) ?? existing(id), draft))
+    for (const id of decisions.keys()) {
+      next.set(id, applyTechnology(next.get(id) ?? existing(id), technologyFor(id)))
     }
     edit.step_overrides = [...next.values()]
   }
-  const key = dirty && !invalidStep && !invalidDecision && !invalidContext ? JSON.stringify(edit) : ''
+  const key = dirty && !stale && !invalidStep && !invalidDecision && !invalidContext ? JSON.stringify([saved.revision, edit]) : ''
   useEffect(() => {
     if (!key) return
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
       try {
-        const view = await api<ScenarioView>(`/scenarios/${saved.id}/preview`, 'POST', JSON.parse(key), controller.signal)
+        const [revision, changes] = JSON.parse(key) as [string, ScenarioEdit]
+        const view = await api<ScenarioView>(`/scenarios/${saved.id}/preview`, 'POST', changes, controller.signal, revision)
         if (!controller.signal.aborted) setPreview({ key, view })
       } catch (error) {
-        if (!controller.signal.aborted) setPreview({ key, error: errorMessage(error) })
+        if (!controller.signal.aborted) {
+          if (isStaleScenario(error)) setStale(true)
+          else setPreview({ key, error: errorMessage(error) })
+        }
       }
     }, 350)
     return () => { clearTimeout(timer); controller.abort() }
@@ -221,19 +234,17 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
   function clearDraft() {
     setDecisions(new Map())
     setStepDrafts({}); setContext(undefined); setResetContext(false); setResetSteps(false)
-    setPreview(undefined); setSaveError('')
+    setPreview(undefined); setSaveError(''); setReloaded(false)
   }
 
-  async function save() {
-    if (!currentPreview?.view || saving) return
+  async function reload() {
+    if (saving) return
     setSaving(true); setSaveError('')
     try {
-      const updated = await api<ScenarioView>(`/scenarios/${saved.id}`, 'PATCH', JSON.parse(key))
+      const fresh = await api<ScenarioView>(`/scenarios/${saved.id}`)
       if (mounted.current) {
-        onSave(updated)
-        clearDraft()
-        if (panel !== 'details') closePanel()
-        setNotice('Правки сохранены')
+        setPreview(undefined); setStale(false); setReloaded(true)
+        onSave(fresh)
       }
     } catch (error) {
       if (mounted.current) setSaveError(errorMessage(error))
@@ -242,8 +253,29 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
     }
   }
 
+  async function save() {
+    if (!currentPreview?.view || saving) return
+    setSaving(true); setSaveError('')
+    try {
+      const updated = await api<ScenarioView>(`/scenarios/${saved.id}`, 'PATCH', edit, undefined, currentPreview.view.revision)
+      if (mounted.current) {
+        onSave(updated)
+        clearDraft()
+        if (panel !== 'details') closePanel()
+        setNotice('Правки сохранены')
+      }
+    } catch (error) {
+      if (mounted.current) {
+        if (isStaleScenario(error)) { setStale(true); setPreview(undefined) }
+        else setSaveError(errorMessage(error))
+      }
+    } finally {
+      if (mounted.current) setSaving(false)
+    }
+  }
+
   function select(id: string) {
-    setSelected(id)
+    onSelect(id)
     setPanel('details')
   }
 
@@ -255,12 +287,12 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
 
   function updateTime(metric: Metric, update: Partial<MetricInput>) {
     setSaveError('')
-    setStepDrafts(previous => ({ ...previous, [selected]: { ...time, [metric]: { ...time[metric], ...update } } }))
+    setStepDrafts(previous => ({ ...previous, [selected]: { ...previous[selected], [metric]: { ...time[metric], ...update } } }))
   }
 
   function updateTechnology(update: Partial<TechnologyDraft>) {
     setSaveError('')
-    setDecisions(previous => new Map(previous).set(selected, { ...technologyDraft, ...update }))
+    setDecisions(previous => new Map(previous).set(selected, { ...previous.get(selected), ...update }))
   }
 
   function download() {
@@ -284,7 +316,26 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
           <button className="primary" disabled={!currentPreview?.view || saving} onClick={() => void save()}>{saving ? 'Сохраняем…' : 'Сохранить'}</button></>}
       </div>
     </div>
-    {dirty && <p role="status" className="muted">{invalidStep ? `Заполните время и обоснование · ${invalidStep[0].toUpperCase()}`
+    {stale && <section className="card" role="alert">
+      <strong>Сценарий изменился с момента открытия</strong>
+      <p>Ваши правки остались в черновике. Загрузите обновления и сравните результат перед сохранением.</p>
+      <button disabled={saving} onClick={() => void reload()}>Загрузить актуальный сценарий</button>
+    </section>}
+    {dirty && reloaded && !stale && <section className="card" aria-label="Повторное сравнение">
+      <h3>Актуальный сценарий и ваш черновик</h3>
+      <p>Загружено с сервера · {fmt(saved.comparison.effective_context.monthly_volume)} заявок/мес. · {fmt(saved.comparison.effective_context.hourly_cost_rub)} ₽/ч · экономия {fmt(saved.comparison.delta.gross_labor_saving_rub_per_month)} ₽/мес.</p>
+      {currentPreview?.view && <><p>С вашими правками · {fmt(comparison.effective_context.monthly_volume)} заявок/мес. · {fmt(comparison.effective_context.hourly_cost_rub)} ₽/ч · экономия {fmt(comparison.delta.gross_labor_saving_rub_per_month)} ₽/мес.</p>
+        <ul>{steps.filter(item => resetSteps || Object.hasOwn(stepDrafts, item.step_id) || decisions.has(item.step_id)).map(item => {
+          const describe = (scenario: ScenarioView) => {
+            const row = stepsOf(scenario.graph).find(step => step.step_id === item.step_id)!
+            const choice = scenario.step_decisions.find(step => step.step_id === item.step_id)!
+            const reasons = scenario.assumptions.filter(a => a.step_id === item.step_id).map(a => a.explanation)
+            return [`${fmt(row.processing_min)} мин работы, ${fmt(row.waiting_min)} мин ожидания`, technologies[choice.technology], choice.rationale, choice.human_control, ...reasons].filter(Boolean).join(' · ')
+          }
+          return <li key={item.step_id}><strong>{item.step_id.toUpperCase()}</strong><p>Сохранено · {describe(saved)}</p><p>Черновик · {describe(view)}</p></li>
+        })}</ul></>}
+    </section>}
+    {dirty && !stale && <p role="status" className="muted">{invalidStep ? `Заполните время и обоснование · ${invalidStep[0].toUpperCase()}`
       : invalidDecision ? `Проверьте обоснование технологии и контроль · ${invalidDecision.step_id.toUpperCase()}`
       : invalidContext ? 'Объём — целое число от 1, ставка — число от 0.' : currentPreview?.view ? 'Пересчитан предпросмотр'
       : currentPreview?.error ? 'Отображается сохранённый сценарий' : 'Пересчёт… Отображается сохранённый сценарий'}</p>}
@@ -306,7 +357,7 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
               {field === 'monthly_volume' ? 'Объём, заявок/мес.' : 'Ставка, ₽/час'}
               <input type="number" min={field === 'monthly_volume' ? 1 : 0} step={field === 'monthly_volume' ? 1 : 'any'}
                 value={contextValues[field]} aria-invalid={invalidContext} onChange={event => {
-                  setResetContext(false); setSaveError(''); setContext({ ...contextValues, [field]: event.target.value })
+                  setResetContext(false); setSaveError(''); setContext({ ...context, [field]: event.target.value })
                 }}/>
             </label>)}
             <button onClick={() => { setContext(undefined); setResetContext(true); setSaveError('') }}>Вернуть исходные условия</button>

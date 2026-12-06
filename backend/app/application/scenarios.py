@@ -1,3 +1,4 @@
+from datetime import timezone
 from uuid import UUID
 
 from app.application.storage import Storage
@@ -9,9 +10,18 @@ from app.domain.services.scenario import (
 from app.domain.services.validation import DomainError
 
 
+def scenario_revision(scenario: ScenarioSnapshot) -> str:
+    return scenario.updated_at.astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+
+def check_revision(scenario: ScenarioSnapshot, expected: str | None) -> None:
+    if expected is not None and expected != scenario_revision(scenario):
+        raise DomainError("SCENARIO_STALE", "Сохранённый сценарий изменился. Загрузите актуальные данные и проверьте черновик.", status=409)
+
+
 def scenario_view(scenario: ScenarioSnapshot, view: dict) -> dict:
     return {"id": scenario.id, "process_id": scenario.process_id, "analysis_id": scenario.analysis_id,
-            "name": scenario.name, "type": scenario.type} | view
+            "name": scenario.name, "type": scenario.type, "revision": scenario_revision(scenario)} | view
 
 
 def create_official(storage: Storage, id: UUID, payload: dict) -> dict:
@@ -62,14 +72,16 @@ def get_scenario(storage: Storage, id: UUID) -> dict:
     return scenario_view(scenario, view)
 
 
-def update_scenario(storage: Storage, id: UUID, changes: dict) -> dict:
+def update_scenario(storage: Storage, id: UUID, changes: dict, revision: str | None = None) -> dict:
     scenario, source = current_scenario(storage, id, lock=True)
+    check_revision(scenario, revision)
     view = edited_scenario(scenario, source, changes)
     return scenario_view(storage.update_scenario(id, view), view)
 
 
-def patch_scenario(storage: Storage, id: UUID, operations: list[dict]) -> dict:
+def patch_scenario(storage: Storage, id: UUID, operations: list[dict], revision: str | None = None) -> dict:
     scenario, source = current_scenario(storage, id, lock=True)
+    check_revision(scenario, revision)
     changes = overrides_from_operations(operations)
     overrides = merge_overrides(scenario.parameters["step_overrides"], changes)
     params = scenario.parameters | {"step_overrides": overrides}
@@ -80,8 +92,9 @@ def patch_scenario(storage: Storage, id: UUID, operations: list[dict]) -> dict:
     return scenario_view(storage.update_scenario(id, view), view)
 
 
-def preview_scenario(storage: Storage, id: UUID, changes: dict) -> dict:
+def preview_scenario(storage: Storage, id: UUID, changes: dict, revision: str | None = None) -> dict:
     scenario, source = current_scenario(storage, id)
+    check_revision(scenario, revision)
     return scenario_view(scenario, edited_scenario(scenario, source, changes))
 
 

@@ -421,6 +421,88 @@
       }
     },
     "/api/v1/processes/{id}/scenarios": {
+      "get": {
+        "summary": "List Scenarios",
+        "operationId": "list_scenarios_api_v1_processes__id__scenarios_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScenarioSummary"
+                  },
+                  "title": "Response List Scenarios Api V1 Processes  Id  Scenarios Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        }
+      },
       "post": {
         "summary": "Create Scenario",
         "operationId": "create_scenario_api_v1_processes__id__scenarios_post",
@@ -609,6 +691,24 @@
               "format": "uuid",
               "title": "Id"
             }
+          },
+          {
+            "name": "X-Scenario-Revision",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Версия сохранённого сценария, на которой построен черновик.",
+              "title": "X-Scenario-Revision"
+            },
+            "description": "Версия сохранённого сценария, на которой построен черновик."
           }
         ],
         "requestBody": {
@@ -699,6 +799,24 @@
               "format": "uuid",
               "title": "Id"
             }
+          },
+          {
+            "name": "X-Scenario-Revision",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Версия сохранённого сценария, на которой построен черновик.",
+              "title": "X-Scenario-Revision"
+            },
+            "description": "Версия сохранённого сценария, на которой построен черновик."
           }
         ],
         "requestBody": {
@@ -789,6 +907,24 @@
               "format": "uuid",
               "title": "Id"
             }
+          },
+          {
+            "name": "X-Scenario-Revision",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Версия сохранённого сценария, на которой построен черновик.",
+              "title": "X-Scenario-Revision"
+            },
+            "description": "Версия сохранённого сценария, на которой построен черновик."
           }
         ],
         "requestBody": {
@@ -2161,6 +2297,31 @@
         ],
         "title": "ScenarioPreview"
       },
+      "ScenarioSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "updated_at"
+        ],
+        "title": "ScenarioSummary"
+      },
       "ScenarioView": {
         "properties": {
           "graph": {
@@ -2197,6 +2358,10 @@
             },
             "type": "array",
             "title": "Step Decisions"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
           },
           "id": {
             "type": "string",
@@ -2239,6 +2404,7 @@
           "comparison",
           "kpi",
           "step_decisions",
+          "revision",
           "id",
           "process_id",
           "analysis_id",

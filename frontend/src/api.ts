@@ -13,6 +13,10 @@ class ApiResponseError extends Error {
   }
 }
 
+export function isStaleScenario(error: unknown) {
+  return error instanceof ApiResponseError && error.status === 409 && error.payload?.error.code === 'SCENARIO_STALE'
+}
+
 function isUnsupportedProposals(error: unknown) {
   if (!(error instanceof ApiResponseError) || error.status !== 422) return false
   const validation = error.payload?.error
@@ -24,12 +28,12 @@ function isUnsupportedProposals(error: unknown) {
     && detail.path[0] === 'body' && detail.path[1] === 'supports_proposals'
 }
 
-async function request(path: string, method: string, body?: unknown, signal?: AbortSignal, accept = 'application/json') {
+async function request(path: string, method: string, body?: unknown, signal?: AbortSignal, accept = 'application/json', revision?: string) {
   let response: Response
   try {
     response = await fetch(base + path, {
       method, signal,
-      headers: { Accept: accept, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { Accept: accept, ...(revision ? { 'X-Scenario-Revision': revision } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch (error) {
@@ -49,8 +53,8 @@ async function request(path: string, method: string, body?: unknown, signal?: Ab
   return response
 }
 
-export async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await request(path, method, body, signal)
+export async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal, revision?: string): Promise<T> {
+  const response = await request(path, method, body, signal, 'application/json', revision)
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Error('API вернул ответ в неожиданном формате.')
   }

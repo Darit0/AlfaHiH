@@ -189,7 +189,14 @@ export interface ScenarioPreview {
   step_decisions: Array<StepDecision>
 }
 
+export interface ScenarioSummary {
+  id: string
+  name: string
+  updated_at: string
+}
+
 export interface ScenarioView {
+  revision: string
   graph: Graph
   parameters: Record<string, unknown>
   assumptions: Array<ScenarioAssumption>
