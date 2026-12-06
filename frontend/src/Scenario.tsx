@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, errorMessage } from './api'
+import { WorkloadGoal } from './WorkloadGoal'
 import type { AnalysisView, Comparison, KPIResult, ProcessView, ScenarioEdit, ScenarioPreview, ScenarioView, StepOverride } from './contract'
 import { numberText as fmt, parametersOf, policy, stepsOf, technologies, type Step } from './model'
 import { applyTechnology, isManual, requiresControl, type TechnologyDraft } from './technology'
@@ -289,6 +290,8 @@ export function Scenario({ process, saved, analysis, onSave, onDirty, onOriginal
       : currentPreview?.error ? 'Отображается сохранённый сценарий' : 'Пересчёт… Отображается сохранённый сценарий'}</p>}
     {(saveError || currentPreview?.error) && <p className="error" role="alert">{saveError || currentPreview?.error}</p>}
     <Metrics kpi={comparison.to_be} comparison={comparison}/>
+    <WorkloadGoal comparison={comparison} steps={steps} step={step} toBe={toBe}
+      onSelect={select} onEdit={() => setPanel('time')}/>
     <div className="workspace">
       <GraphPanel process={process} target={view} problems={analysis?.result?.problems} stepId={selected} onSelect={select}/>
       <section className="card details">
