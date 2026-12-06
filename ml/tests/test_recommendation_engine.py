@@ -181,6 +181,29 @@ class RecommendationEngineAcceptance(unittest.TestCase):
                 self.assertEqual(signal.evidence["monthly_volume"], 20000)
                 self.assertAlmostEqual(signal.evidence["monthly_labor_hours"], 1333.33, delta=0.01)
 
+    def test_monthly_workload_has_no_gap_at_five_minutes(self):
+        for minutes in (4.9, 5, 5.1):
+            source = linear(*(step(f"copy-{i}", "data_entry", processing=minutes,
+                                   description="Перенос стандартных полей по правилам из таблицы.")
+                              for i in range(7)))
+            source["monthly_volume"] = 20_000
+            expected_hours = minutes * 20_000 / 60
+            for provider in (analyze_rules, analyze):
+                with self.subTest(minutes=minutes, provider=provider.__module__):
+                    result = provider(request_for(source))
+                    workloads = [p for p in result.problems if "monthly_labor_hours" in p.evidence]
+                    self.assertCountEqual([p.step_ids[0] for p in workloads],
+                                          [s["step_id"] for s in source["steps"]])
+                    for problem in workloads:
+                        self.assertAlmostEqual(problem.evidence["monthly_labor_hours"], expected_hours)
+                    if minutes < 5 or provider is analyze:
+                        self.assertFalse(result.recommendations)
+                        self.assertTrue(all(p.type == "monthly_workload" for p in workloads))
+
+        for provider in (analyze_rules, analyze):
+            source = json.loads((DATASETS / "processes/P003.json").read_text(encoding="utf-8"))
+            self.assertFalse(provider(request_for(source)).problems)
+
     def test_orders_equal_applicability_by_active_contribution(self):
         source = linear(
             repeated_notice("small-notice", 16),

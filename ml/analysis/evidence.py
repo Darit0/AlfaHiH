@@ -148,11 +148,11 @@ def add_workload_evidence(step: dict, volume: int, signals: list[Problem]) -> No
             evidence = step_evidence(step)
             if evidence is not None:
                 signal.description += " " + evidence.explanation
-    if minutes < ACTIVE_MIN and hours >= WORKLOAD_REVIEW_HOURS:
+            return
+    if hours >= WORKLOAD_REVIEW_HOURS:
         signals.append(Problem(
             id=f"{step['step_id']}:monthly_workload", step_ids=[step["step_id"]],
             type="monthly_workload", severity="medium",
             evidence={**facts, "processing_min": minutes, "monthly_review_threshold_hours": WORKLOAD_REVIEW_HOURS},
-            description=f"Короткий массовый шаг: {workload} Проверьте объём и трудозатраты. "
-                        f"Время на заявку ниже порога автоматических рекомендаций ({ACTIVE_MIN} мин).",
+            description=f"Месячная нагрузка шага: {workload} Уточните, какая часть работы повторяется и поддаётся изменению.",
         ))
